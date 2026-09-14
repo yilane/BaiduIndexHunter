@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@iconify/vue": "^4.3.0",
     "axios": "^1.6.7",
     "echarts": "^5.6.0",
     "element-plus": "^2.4.3",
