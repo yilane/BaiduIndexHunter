@@ -128,21 +128,21 @@ class SearchIndexCrawler(BaseCrawler):
             log.error(f"请求失败: {data}")
             return None
 
-        return data, cookie_dict
-    
-    def _process_search_index_data(self, data, cookie, keyword, city_code, city_name, start_date, end_date):
+        return data, cookie_dict, account_id
+
+    def _process_search_index_data(self, data, cookie, keyword, city_code, city_name, start_date, end_date, account_id):
         """处理搜索指数数据 (单关键词)"""
         daily_list, stats_list = data_processor.process_multi_search_index_data(
-            data, cookie, [keyword], city_code, city_name, start_date, end_date
+            data, cookie, [keyword], city_code, city_name, start_date, end_date, account_id
         )
         log.debug(f"Processed single keyword data. Daily items: {len(daily_list) if daily_list else 0}")
         # Return the full list for daily_data, but stats is one record per keyword range
         return daily_list, (stats_list[0] if stats_list else None)
 
-    def _process_multi_search_index_data(self, data, cookie, keywords, city_code, city_name, start_date, end_date):
+    def _process_multi_search_index_data(self, data, cookie, keywords, city_code, city_name, start_date, end_date, account_id):
         """处理多关键词搜索指数数据"""
         return data_processor.process_multi_search_index_data(
-            data, cookie, keywords, city_code, city_name, start_date, end_date
+            data, cookie, keywords, city_code, city_name, start_date, end_date, account_id
         )
     
     # _process_year_range, _load_keywords_from_file, _load_cities_from_file, _load_date_ranges_from_file 均由 BaseCrawler 统一提供
@@ -217,13 +217,13 @@ class SearchIndexCrawler(BaseCrawler):
                 # 批量模式 - 返回失败标记
                 return [f"{kw}_{city_code}_{start_date}_{end_date}" for kw in keywords], None, None, False
         
-        data, cookie = result
-        
+        data, cookie, account_id = result
+
         # 处理数据
         if not is_batch:
             # 单关键词处理
             daily_data, stats_record = self._process_search_index_data(
-                data, cookie, keyword, city_code, city_name, start_date, end_date
+                data, cookie, keyword, city_code, city_name, start_date, end_date, account_id
             )
             
             # 如果处理结果为None，标记为失败
@@ -236,7 +236,7 @@ class SearchIndexCrawler(BaseCrawler):
         else:
             # 批量处理多个关键词
             daily_data_list, stats_records_list = self._process_multi_search_index_data(
-                data, cookie, keywords, city_code, city_name, start_date, end_date
+                data, cookie, keywords, city_code, city_name, start_date, end_date, account_id
             )
             
             # 如果处理结果为空，标记为失败

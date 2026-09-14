@@ -10,6 +10,8 @@ from src.core.logger import log
 from src.core.config import BAIDU_INDEX_API
 from src.core.constants.respond import ResponseCode, ResponseFormatter
 from src.services.cookie_rotator import cookie_rotator
+from src.services.account_request_client import account_request_client
+from src.services.account_proxy_manager import BoundProxyUnavailableError
 
 # 创建蓝图
 word_graph_blueprint = Blueprint('word_graph', __name__, url_prefix='/api/word-graph')
@@ -47,7 +49,9 @@ def get_word_graph_time_range():
             "User-Agent": BAIDU_INDEX_API.get('user_agent', 'Mozilla/5.0')
         }
         
-        response = requests.get(url, headers=headers, cookies=cookie_dict, params=params, timeout=15)
+        response = account_request_client.request(
+            account_id, 'GET', url, headers=headers, cookies=cookie_dict,
+            params=params, timeout=15)
         
         if response.status_code != 200:
             log.error(f"获取需求图谱时间范围失败: HTTP {response.status_code}")
@@ -98,10 +102,14 @@ def get_word_graph_time_range():
             'endDateRaw': end_raw
         }, "获取时间范围成功"))
         
+    except BoundProxyUnavailableError as e:
+        log.warning(f"获取需求图谱时间范围失败：账号线路不可用: {e}")
+        return jsonify(ResponseFormatter.error(
+            ResponseCode.PROXY_UNAVAILABLE, "绑定代理不可用，禁止直连")), 503
     except Exception as e:
         log.error(f"获取需求图谱时间范围异常: {e}")
         return jsonify(ResponseFormatter.error(
-            ResponseCode.SERVER_ERROR, 
+            ResponseCode.SERVER_ERROR,
             f"获取时间范围失败: {str(e)}"
         )), 500
 

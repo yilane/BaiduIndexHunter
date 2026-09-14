@@ -148,7 +148,7 @@ class FeedIndexCrawler(BaseCrawler):
             return None
         elif status == 1:  # 无数据 (正常情况，如日期太早)
             log.info(f"关键词 {keywords} 在城市 {area} 无数据 (status: 1)")
-            return data, cookie_dict
+            return data, cookie_dict, account_id
         elif status != 0:
             log.error(f"请求失败: {data}")
             return None
@@ -167,20 +167,20 @@ class FeedIndexCrawler(BaseCrawler):
                     log.warning(f"警告: index[{idx}] 的data字段为空! key={json.dumps(key_info, ensure_ascii=False)}")
         else:
             log.warning(f"API返回数据格式异常: data字段={data.get('data')}, message={data.get('message', '')}")
-            
-        return data, cookie_dict
-    
-    def _process_feed_index_data(self, data, cookie, keyword, city_code, city_name, start_date, end_date):
+
+        return data, cookie_dict, account_id
+
+    def _process_feed_index_data(self, data, cookie, keyword, city_code, city_name, start_date, end_date, account_id):
         """处理资讯指数数据（单个关键词）"""
         daily_list, stats_list = data_processor.process_multi_feed_index_data(
-            data, cookie, [keyword], city_code, city_name, start_date, end_date
+            data, cookie, [keyword], city_code, city_name, start_date, end_date, account_id
         )
         return daily_list, (stats_list[0] if stats_list else None)
-    
-    def _process_multi_feed_index_data(self, data, cookie, keywords, city_code, city_name, start_date, end_date):
+
+    def _process_multi_feed_index_data(self, data, cookie, keywords, city_code, city_name, start_date, end_date, account_id):
         """处理多个关键词的资讯指数数据"""
         return data_processor.process_multi_feed_index_data(
-            data, cookie, keywords, city_code, city_name, start_date, end_date
+            data, cookie, keywords, city_code, city_name, start_date, end_date, account_id
         )
     
     def _process_task(self, task_data):
@@ -253,13 +253,13 @@ class FeedIndexCrawler(BaseCrawler):
             else:
                 return [f"{kw}_{city_code}_{start_date}_{end_date}" for kw in keywords], None, None, False
         
-        data, cookie = result
-        
+        data, cookie, account_id = result
+
         # 处理数据
         if not is_batch:
             # 单关键词处理
             daily_data, stats_record = self._process_feed_index_data(
-                data, cookie, keyword, city_code, city_name, start_date, end_date
+                data, cookie, keyword, city_code, city_name, start_date, end_date, account_id
             )
             
             # 如果处理结果为None，标记为失败
@@ -272,7 +272,7 @@ class FeedIndexCrawler(BaseCrawler):
         else:
             # 批量处理多个关键词
             daily_data_list, stats_records_list = self._process_multi_feed_index_data(
-                data, cookie, keywords, city_code, city_name, start_date, end_date
+                data, cookie, keywords, city_code, city_name, start_date, end_date, account_id
             )
             
             # 如果处理结果为空，标记为失败

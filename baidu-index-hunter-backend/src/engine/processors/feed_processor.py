@@ -7,6 +7,7 @@ import json
 from datetime import datetime, timedelta
 from src.core.logger import log
 from src.core.config import BAIDU_INDEX_API
+from src.services.account_request_client import account_request_client
 
 class FeedProcessor:
     """资讯指数数据处理器"""
@@ -35,8 +36,8 @@ class FeedProcessor:
             log.error(f"解密数据时出错: {e}")
             return ""
 
-    def _get_key(self, uniqid, cookie):
-        """从百度接口获取解密密钥"""
+    def _get_key(self, uniqid, cookie, account_id):
+        """从百度接口获取解密密钥（必须携带 account_id 走账号代理，设计文档 §15）"""
         params = {'uniqid': uniqid}
         headers = {
             'Accept': 'application/json, text/plain, */*',
@@ -44,18 +45,14 @@ class FeedProcessor:
             'User-Agent': BAIDU_INDEX_API['user_agent'],
         }
         try:
-            response = requests.get(
-                'https://index.baidu.com/Interface/ptbk', 
-                params=params, 
-                cookies=cookie, 
-                headers=headers,
-                timeout=10
-            )
+            response = account_request_client.get(
+                account_id, 'https://index.baidu.com/Interface/ptbk',
+                params=params, cookies=cookie, headers=headers, timeout=10)
             if response.status_code == 200:
                 res_json = response.json()
                 if res_json.get('status') == 0:
                     return res_json.get('data')
-            log.error(f"获取解密密钥失败: {response.status_code}, {response.text}")
+            log.error(f"获取解密密钥失败: {response.status_code}, {response.text[:120]}")
             return None
         except Exception as e:
             log.error(f"获取解密密钥异常: {e}")
@@ -175,7 +172,7 @@ class FeedProcessor:
             log.error(f"FeedProcessor error: {e}")
             return None, None
 
-    def process_multi_feed_index_data(self, data, cookie, keywords, city_code, city_name, start_date, end_date):
+    def process_multi_feed_index_data(self, data, cookie, keywords, city_code, city_name, start_date, end_date, account_id):
         """处理多个关键词的资讯指数数据"""
         if not data or (not data.get('data') and data.get('status') != 1):
             log.warning(f"数据为空或格式不正确: {data}")
@@ -201,7 +198,7 @@ class FeedProcessor:
                 return all_daily_data, all_stats_records
                 
             # 获取解密密钥
-            key = self._get_key(uniqid, cookie)
+            key = self._get_key(uniqid, cookie, account_id)
             # log.info(f"获取到解密密钥: {key}")
             
             if not key:

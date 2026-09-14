@@ -20,6 +20,17 @@ from src.core.logger import log
 from src.core.config import REDIS_CONFIG, CIPHER_TEXT_JS_PATH
 from src.data.repositories.cookie_repository import cookie_repo
 from src.engine.crypto.ab_sr_updater import AbSrUpdater
+from src.services.account_request_client import account_request_client
+from src.services.account_proxy_manager import BoundProxyUnavailableError
+from src.services.account_request_client import PROXY_CONNECTION_ERRORS
+
+def _get_cipher_js_path():
+    """获取Cipher-Text.js文件的绝对路径（模块级函数，便于测试替换）"""
+    if not os.path.exists(CIPHER_TEXT_JS_PATH):
+        log.error(f"Cipher-Text.js 文件不存在: {CIPHER_TEXT_JS_PATH}")
+        raise FileNotFoundError(f"找不到 Cipher-Text.js 文件: {CIPHER_TEXT_JS_PATH}")
+    return str(CIPHER_TEXT_JS_PATH)
+
 
 class CookieManager:
     """Cookie管理器，负责cookie的增删改查和状态管理"""
@@ -70,11 +81,8 @@ class CookieManager:
             self.redis_client = None
 
     def _get_cipher_js_path(self):
-        """获取Cipher-Text.js文件的绝对路径"""
-        if not os.path.exists(CIPHER_TEXT_JS_PATH):
-            log.error(f"Cipher-Text.js 文件不存在: {CIPHER_TEXT_JS_PATH}")
-            raise FileNotFoundError(f"找不到 Cipher-Text.js 文件: {CIPHER_TEXT_JS_PATH}")
-        return str(CIPHER_TEXT_JS_PATH)
+        """获取Cipher-Text.js文件的绝对路径（委托给模块级函数，保持旧调用兼容）"""
+        return _get_cipher_js_path()
 
     # ================= 业务逻辑方法 =================
 
@@ -287,7 +295,7 @@ class CookieManager:
             with ThreadPoolExecutor(max_workers=5) as executor:
                 futures = {}
                 for account_id in available_account_ids:
-                    future = executor.submit(self.ab_sr_updater.update_ab_sr)
+                    future = executor.submit(self.ab_sr_updater.update_ab_sr, account_id)
                     futures[future] = account_id
                 
                 for future in as_completed(futures):
@@ -765,7 +773,7 @@ class CookieManager:
             }
             url = f'https://index.baidu.com/api/SearchApi/index?area={city_number}&word=[[{{"name":"{word}","wordType":1}}]]&startDate={startDate}&endDate={endDate}'
             
-            response = requests.get(url, headers=headers, timeout=10)
+            response = account_request_client.get(account_id, url, headers=headers, timeout=10)
             data = response.json()
             status = data.get("status", -1)
             
@@ -798,6 +806,16 @@ class CookieManager:
                 self.ban_account_permanently(account_id)
             
             return res
+        except (BoundProxyUnavailableError,) + PROXY_CONNECTION_ERRORS as e:
+            # 代理线路故障：跳过本次检测，绝不封禁 Cookie（设计文档 §4.2/§11.4）
+            log.warning(f"账号 {account_id} 代理不可用，跳过检测（不封禁）: {e}")
+            return {
+                "account_id": account_id,
+                "status": -1,
+                "message": "绑定代理不可用，已跳过检测",
+                "is_valid": False,
+                "action_taken": "无"
+            }
         except Exception as e:
             log.error(f"Test error {account_id}: {e}")
             return {

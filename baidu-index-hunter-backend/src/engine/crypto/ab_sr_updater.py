@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 from fake_useragent import UserAgent
 from src.core.logger import log
+from src.services.account_request_client import account_request_client
 
 
 class AbSrUpdater:
@@ -74,9 +75,9 @@ class AbSrUpdater:
                 log.error(f"加载ab_sr.js文件失败: {e}")
                 return None
 
-    def update_ab_sr(self, max_retries=3):
+    def update_ab_sr(self, account_id, max_retries=3):
         """
-        更新ab_sr cookie
+        更新ab_sr cookie（必须携带 account_id：账号、UA、Cookie 与出口代理保持一致，设计文档 §15）
         :param max_retries: 最大重试次数
         :return: 更新后的ab_sr值，如果失败则返回None
         """
@@ -106,7 +107,9 @@ class AbSrUpdater:
                 
                 # 发送请求
                 headers = self._get_headers()
-                response = requests.post(self.url, headers=headers, params=self.params, data=data_json, timeout=10)
+                response = account_request_client.post(
+                    account_id, self.url, headers=headers, params=self.params,
+                    data=data_json, timeout=10)
                 
                 # 获取ab_sr cookie
                 ab_sr = response.cookies.get('ab_sr')

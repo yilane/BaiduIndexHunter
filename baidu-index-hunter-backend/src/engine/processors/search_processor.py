@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from src.core.logger import log
 from src.core.config import BAIDU_INDEX_API
 from src.services.region_service import get_region_manager
+from src.services.account_request_client import account_request_client
 region_manager = get_region_manager()
 
 class SearchProcessor:
@@ -206,8 +207,8 @@ class SearchProcessor:
         
         return ''.join(r)
 
-    def _get_key(self, uniqid, cookie):
-        """从百度接口获取解密密钥"""
+    def _get_key(self, uniqid, cookie, account_id):
+        """从百度接口获取解密密钥（必须携带 account_id 走账号代理，设计文档 §15）"""
         params = {'uniqid': uniqid}
         headers = {
             'Accept': 'application/json, text/plain, */*',
@@ -215,24 +216,20 @@ class SearchProcessor:
             'User-Agent': BAIDU_INDEX_API['user_agent'],
         }
         try:
-            response = requests.get(
-                'https://index.baidu.com/Interface/ptbk', 
-                params=params, 
-                cookies=cookie, 
-                headers=headers,
-                timeout=10
-            )
+            response = account_request_client.get(
+                account_id, 'https://index.baidu.com/Interface/ptbk',
+                params=params, cookies=cookie, headers=headers, timeout=10)
             if response.status_code == 200:
                 res_json = response.json()
                 if res_json.get('status') == 0:
                     return res_json.get('data')
-            log.error(f"获取解密密钥失败: {response.status_code}, {response.text}")
+            log.error(f"获取解密密钥失败: {response.status_code}, {response.text[:120]}")
             return None
         except Exception as e:
             log.error(f"获取解密密钥异常: {e}")
             return None
 
-    def process_multi_search_index_data(self, data, cookie, keywords, city_code, city_name, start_date, end_date):
+    def process_multi_search_index_data(self, data, cookie, keywords, city_code, city_name, start_date, end_date, account_id):
         """
         处理多个关键词的搜索指数数据
         :param data: API返回的原始数据
@@ -256,7 +253,7 @@ class SearchProcessor:
                 return [], []
                 
             # 获取解密密钥
-            key = self._get_key(uniqid, cookie)
+            key = self._get_key(uniqid, cookie, account_id)
             if not key:
                 log.error("无法获取解密密钥，停止处理")
                 return [], []

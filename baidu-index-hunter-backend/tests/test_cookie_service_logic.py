@@ -82,7 +82,7 @@ class TestCookieServiceLogic(unittest.TestCase):
         self.service.add_cookie("test_acc", "k3=v3; k4=v4")
         self.service.repo.upsert_cookies.assert_called_with("test_acc", {"k3": "v3", "k4": "v4"}, unittest.mock.ANY)
 
-    @patch('src.services.cookie_service.requests.get')
+    @patch('src.services.cookie_service.account_request_client.get')
     @patch('src.services.cookie_service.execjs.compile')
     @patch('src.services.cookie_service.open', new_callable=mock_open, read_data='js_code')
     @patch('src.services.cookie_service.os.path.exists')
@@ -115,7 +115,7 @@ class TestCookieServiceLogic(unittest.TestCase):
         self.assertIn("acc_success", result['valid_accounts'])
         self.service.redis_client.hset.assert_called() # Should resync to redis
 
-    @patch('src.services.cookie_service.requests.get')
+    @patch('src.services.cookie_service.account_request_client.get')
     @patch('src.services.cookie_service.os.path.exists')
     def test_availability_banned_scenario(self, mock_exists, mock_requests_get):
         """Test the availability testing flow when an account is temporarily banned (status 10001)."""
