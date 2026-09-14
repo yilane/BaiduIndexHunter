@@ -65,7 +65,7 @@ class TaskExecutor:
             self._update_task_status(task_id, 'running')
             
             # 3. 准备执行参数
-            # 注入恢复参数
+            # 注入恢复参数：显式 resume、带检查点、或从 failed 状态重试的任务均走断点续传
             if parameters.get('resume', False) or checkpoint_path:
                 parameters['resume'] = True
                 parameters['checkpoint_task_id'] = task_id

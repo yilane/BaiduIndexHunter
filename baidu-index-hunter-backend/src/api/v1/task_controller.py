@@ -205,7 +205,7 @@ def start_task(task_id):
         if result:
             return jsonify(ResponseFormatter.success(None, "任务启动成功"))
         else:
-            return jsonify(ResponseFormatter.error(ResponseCode.BAD_REQUEST, "任务启动失败"))
+            return jsonify(ResponseFormatter.error(ResponseCode.PARAM_ERROR, "任务启动失败"))
     except Exception as e:
         log.error(f"启动任务失败: {e}")
         return jsonify(ResponseFormatter.error(ResponseCode.SERVER_ERROR, f"启动任务失败: {str(e)}"))
@@ -235,7 +235,7 @@ def resume_task(task_id):
         if result:
             return jsonify(ResponseFormatter.success(None, "任务恢复成功"))
         else:
-            return jsonify(ResponseFormatter.error(ResponseCode.BAD_REQUEST, "任务恢复失败"))
+            return jsonify(ResponseFormatter.error(ResponseCode.PARAM_ERROR, "任务恢复失败"))
     except Exception as e:
         log.error(f"恢复任务失败: {e}")
         return jsonify(ResponseFormatter.error(ResponseCode.SERVER_ERROR, f"恢复任务失败: {str(e)}"))

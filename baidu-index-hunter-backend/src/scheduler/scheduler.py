@@ -160,18 +160,19 @@ class TaskScheduler:
         if not task:
             log.warning(f"任务不存在: {task_id}")
             return False
-            
-        if task.status not in ['pending', 'paused']:
+
+        if task.status not in ['pending', 'paused', 'failed', 'cancelled']:
             log.warning(f"任务状态不允许启动: {task_id}, 当前状态: {task.status}")
             return False
-            
+
+        # failed/cancelled 任务重试走断点续传（executor 会注入 resume + checkpoint_task_id）
         # 更新状态为 pending
         task_repo.update_task_progress(task_id, 'pending')
-        
+
         # 确保在队列中
         self._upsert_task_queue(task_id, task.priority, status='waiting')
         self._add_task_to_queue(task_id, -task.priority) # 有可能重复添加，PriorityQueue 无去重，但 execute 时会检查状态
-        
+
         return True
 
     def pause_task(self, task_id: str) -> bool:
