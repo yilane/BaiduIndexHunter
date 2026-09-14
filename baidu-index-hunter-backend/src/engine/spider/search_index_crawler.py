@@ -118,6 +118,10 @@ class SearchIndexCrawler(BaseCrawler):
             log.warning(f"Cookie无效或已过期: {account_id}")
             self._report_cookie_status(account_id, False, permanent=True)
             return None
+        elif status == 10018:  # 百度风控：疑似异常访问（IP/账号被限流）
+            log.warning(f"百度指数风控拦截（10018），IP或账号已被限流，请降低频率/更换Cookie/更换IP后稍后重试: {data.get('message', '')[:80]}")
+            self._report_cookie_status(account_id, False)
+            return None
         elif status != 0:
             log.error(f"请求失败: {data}")
             return None
