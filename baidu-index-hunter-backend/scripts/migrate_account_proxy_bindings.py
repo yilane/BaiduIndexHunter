@@ -11,6 +11,7 @@ from sqlalchemy import text
 from src.data.database import session_scope
 from src.core.logger import log
 
+# 排序规则与现有库（cookies 表）保持一致；utf8mb4_0900_ai_ci 需 MySQL 8.0+，5.7 不支持
 CREATE_TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS `account_proxy_bindings` (
   `id` bigint NOT NULL AUTO_INCREMENT,
@@ -20,7 +21,7 @@ CREATE TABLE IF NOT EXISTS `account_proxy_bindings` (
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_account_proxy_account_id` (`account_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
 """
 
 
