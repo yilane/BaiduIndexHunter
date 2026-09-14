@@ -99,7 +99,11 @@ class InterestProfileCrawler(BaseCrawler):
             if result.get('status') != 0:
                 msg = result.get('message', '')
                 log.error(f"[{self.task_type}] API Error: {msg}")
-                if "not login" in msg.lower():
+                if result.get('status') == 10018:
+                    # 百度风控（§11.3）：绑定场景归因代理，未绑定沿用账号风控
+                    log.warning(f"[{self.task_type}] 百度风控拦截（10018）: {msg[:80]}")
+                    self._handle_risk_control_10018(account_id)
+                elif "not login" in msg.lower():
                     self.cookie_rotator.report_cookie_status(account_id, False, permanent=True)
                 else:
                     self.cookie_rotator.report_cookie_status(account_id, False)

@@ -83,6 +83,14 @@ class TestValidate(unittest.TestCase):
         with self.assertRaises(ProxyUrlError):
             validate_proxy_url('http://' + 'a' * 1100 + '.com:8080')
 
+    def test_reject_too_long_after_normalization(self):
+        """规范化（补 http://）后超过 1024 也拒绝：长度以最终存储形态为准"""
+        raw = '1.2.3.4:' + '9' * 1016  # 恰好 1024 字符（无协议）
+        self.assertEqual(len(raw), 1024)
+        self.assertEqual(len(normalize_proxy_url(raw)), 1031)  # +7 (http://)
+        with self.assertRaises(ProxyUrlError):
+            validate_proxy_url(raw)
+
 
 class TestMask(unittest.TestCase):
     def test_mask_password(self):

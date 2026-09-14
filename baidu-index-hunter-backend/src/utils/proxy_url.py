@@ -34,10 +34,11 @@ def validate_proxy_url(raw: str) -> str:
     url = raw.strip()
     if ',' in url or ' ' in url:
         raise ProxyUrlError('一次只能填写一个代理地址')
-    if len(url) > MAX_PROXY_URL_LENGTH:
-        raise ProxyUrlError('代理地址长度不能超过 1024 字符')
 
     url = normalize_proxy_url(url)
+    # 长度校验放在规范化之后：补 http:// 前缀可能增加 7 字符，须以最终存储形态判定（§7）
+    if len(url) > MAX_PROXY_URL_LENGTH:
+        raise ProxyUrlError('代理地址长度不能超过 1024 字符')
     parts = urlsplit(url)
     if parts.scheme not in ALLOWED_SCHEMES:
         raise ProxyUrlError(f'不支持的代理协议：{parts.scheme}（允许 http/https/socks5/socks5h）')

@@ -71,6 +71,91 @@ class TestCookieCheck(unittest.TestCase):
         self.assertFalse(result['is_valid'])
         self.assertEqual(result['action_taken'], '无')
 
+    def test_status_10000_invalidates_cookie(self):
+        """§19-7：百度 10000（未登录）→ Cookie 失效并永久封禁"""
+        with patch.object(service_mod, 'account_request_client') as client:
+            fake = MagicMock(status_code=200)
+            fake.json.return_value = {'status': 10000, 'msg': 'not login'}
+            client.get.return_value = fake
+            with patch.object(cookie_service, 'ban_account_permanently') as ban:
+                result = self._run_check(client)
+        ban.assert_called_once_with('acc1')
+        self.assertFalse(result['is_valid'])
+        self.assertEqual(result['action_taken'], '永久封禁')
+
+    def test_status_10018_bound_attributes_proxy_only(self):
+        """§11.3：已绑定账号遇 10018 只计代理失败，不封禁/修改 Cookie"""
+        with patch.object(service_mod, 'account_request_client') as client:
+            fake = MagicMock(status_code=200)
+            fake.json.return_value = {'status': 10018, 'msg': 'risk control'}
+            client.get.return_value = fake
+            with patch.object(service_mod.account_proxy_manager, 'get_bound_proxy_url',
+                              return_value='http://1.2.3.4:8080') as bound, \
+                 patch.object(service_mod.account_proxy_manager, 'report_failure_for_account') as report, \
+                 patch.object(cookie_service, 'ban_account_permanently') as ban:
+                result = self._run_check(client)
+        bound.assert_called_once_with('acc1')
+        report.assert_called_once_with('acc1')
+        ban.assert_not_called()
+        self.assertFalse(result['is_valid'])
+        self.assertIn('10018', result['message'])
+
+    def test_status_10018_unbound_keeps_cookie_risk_control(self):
+        """§11.3：未绑定账号遇 10018 沿用现有账号风控（永久封禁）"""
+        with patch.object(service_mod, 'account_request_client') as client:
+            fake = MagicMock(status_code=200)
+            fake.json.return_value = {'status': 10018, 'msg': 'risk control'}
+            client.get.return_value = fake
+            with patch.object(service_mod.account_proxy_manager, 'get_bound_proxy_url',
+                              return_value=None), \
+                 patch.object(service_mod.account_proxy_manager, 'report_failure_for_account') as report, \
+                 patch.object(cookie_service, 'ban_account_permanently') as ban:
+                result = self._run_check(client)
+        report.assert_not_called()
+        ban.assert_called_once_with('acc1')
+        self.assertEqual(result['action_taken'], '永久封禁')
+
+
+class TestProxySecretLogging(unittest.TestCase):
+    """§19-13：代理密码不得出现在日志中"""
+
+    def test_cooldown_log_masks_password(self):
+        import io
+        from types import SimpleNamespace
+        from loguru import logger
+        from src.services.account_proxy_manager import (
+            AccountProxyManager, MAX_CONSECUTIVE_FAILURES,
+        )
+
+        class FakeRepo:
+            """最小化的绑定仓储桩（字典存储）"""
+            def __init__(self):
+                self.store = {}
+
+            def get_by_account(self, account_id):
+                url = self.store.get(account_id)
+                return SimpleNamespace(proxy_url=url) if url is not None else None
+
+            def upsert(self, account_id, proxy_url):
+                self.store[account_id] = proxy_url
+                return SimpleNamespace(proxy_url=proxy_url)
+
+        mgr = AccountProxyManager(repo=FakeRepo())
+        secret_url = 'http://tom:secret@1.2.3.4:8080'
+        mgr.bind('acc1', secret_url)
+
+        buf = io.StringIO()
+        sink_id = logger.add(buf, format="{message}")
+        try:
+            for _ in range(MAX_CONSECUTIVE_FAILURES):
+                mgr.report_failure(secret_url)  # 第 3 次触发冷却告警日志
+        finally:
+            logger.remove(sink_id)
+
+        log_text = buf.getvalue()
+        self.assertIn('******', log_text)   # 触发了包含脱敏地址的冷却告警
+        self.assertNotIn('secret', log_text)  # 明文密码绝不出现
+
 
 class TestAbSr(unittest.TestCase):
     def test_ab_sr_update_receives_account_id(self):

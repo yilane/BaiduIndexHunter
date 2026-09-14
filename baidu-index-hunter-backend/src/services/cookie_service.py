@@ -273,7 +273,8 @@ class CookieManager:
             error = None if ok else f"HTTP {resp.status_code}"
         except Exception as e:
             elapsed_ms = int((_time.perf_counter() - start) * 1000)
-            ok, error = False, redact_proxy_secret(str(e)[:200], candidate)
+            # 先脱敏再截断：避免密码片段恰好横跨 200 字符边界而幸存（设计文档 §14）
+            ok, error = False, redact_proxy_secret(str(e), candidate)[:200]
         return {'success': ok, 'elapsed_ms': elapsed_ms,
                 'display_url': mask_proxy_url(candidate), 'error': error}
 
@@ -807,6 +808,16 @@ class CookieManager:
             elif status == 10002:
                 res["is_valid"] = True
                 res["message"] = "请求频繁"
+            elif status == 10018:
+                # 百度风控（10018）：已绑定账号归因代理、不动 Cookie；未绑定沿用现有风控（设计文档 §11.3）
+                if account_proxy_manager.get_bound_proxy_url(account_id):
+                    account_proxy_manager.report_failure_for_account(account_id)
+                    res["message"] = "百度风控拦截（10018），已计入代理失败"
+                    return res
+                res["message"] = "百度风控拦截（10018）"
+                res["action_taken"] = "永久封禁"
+                self.ban_account_permanently(account_id)
+                return res
             else:
                 res["message"] = f"异常状态: {status}"
                 res["action_taken"] = "永久封禁"
