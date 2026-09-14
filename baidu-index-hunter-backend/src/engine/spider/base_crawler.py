@@ -14,6 +14,7 @@ from typing import List, Dict, Optional, Any, Set, Tuple
 from src.core.logger import log
 from src.services.storage_service import storage_service
 from src.services.cookie_rotator import cookie_rotator
+from src.services.proxy_manager import proxy_manager
 from src.services.progress_manager import ProgressManager
 from src.core.config import BAIDU_INDEX_API, OUTPUT_DIR
 from src.engine.crypto.cipher_generator import cipher_text_generator
@@ -78,6 +79,14 @@ class BaseCrawler:
         if not is_valid:
             self.cookie_ban_count += 1
         return self.cookie_rotator.report_cookie_status(account_id, is_valid, permanent)
+
+    def _get_proxies(self, account_id: str) -> Optional[Dict]:
+        """获取该账号粘性绑定的出口代理（未启用代理时返回 None，直连）"""
+        return proxy_manager.get_proxies(account_id)
+
+    def _report_proxy_result(self, account_id: str, success: bool):
+        """上报代理请求结果，连续失败会触发账号换绑出口 IP"""
+        proxy_manager.report_proxy_result(account_id, success)
 
 
     def _apply_output_format(self, output_format=None, **kwargs):

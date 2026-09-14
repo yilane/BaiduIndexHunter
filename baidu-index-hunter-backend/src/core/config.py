@@ -111,8 +111,10 @@ SPIDER_CONFIG = {
     'failure_multiplier': float(os.getenv('SPIDER_FAILURE_MULTIPLIER', 1.2)),  # 失败后等待时间倍数，降低到1.1
     'user_agent_rotation': os.getenv('SPIDER_USER_AGENT_ROTATION', 'True').lower() == 'true',  # 是否轮换User-Agent
     'proxy_enabled': os.getenv('SPIDER_PROXY_ENABLED', 'False').lower() == 'true',  # 是否启用代理
-    'proxy_url': os.getenv('SPIDER_PROXY_URL', ''),  # 代理URL
-    'proxy_auth': os.getenv('SPIDER_PROXY_AUTH', ''),  # 代理认证信息
+    'proxy_url': os.getenv('SPIDER_PROXY_URL', ''),  # 代理URL，多个用逗号分隔组成代理池
+    'proxy_auth': os.getenv('SPIDER_PROXY_AUTH', ''),  # 代理认证信息（user:pass，代理URL已含认证时可留空）
+    'proxy_max_failures': int(os.getenv('SPIDER_PROXY_MAX_FAILURES', 3)),  # 代理连续失败多少次后冷却剔除
+    'proxy_cooldown': int(os.getenv('SPIDER_PROXY_COOLDOWN', 600)),  # 被剔除代理的冷却时长（秒）
 }
 
 # 输出配置

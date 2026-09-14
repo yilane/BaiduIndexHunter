@@ -5,6 +5,7 @@ import requests
 from src.core.logger import log
 from src.utils.decorators import retry
 from src.services.cookie_rotator import cookie_rotator
+from src.services.proxy_manager import proxy_manager
 from src.core.config import BAIDU_INDEX_API
 
 class WordCheckSpider:
@@ -34,20 +35,23 @@ class WordCheckSpider:
         
         try:
             response = requests.get(
-                self.check_url, 
-                headers=self.headers, 
-                cookies=cookie_dict, 
+                self.check_url,
+                headers=self.headers,
+                cookies=cookie_dict,
                 params={"word": word},
+                proxies=proxy_manager.get_proxies(account_id),
                 timeout=10
             )
-            
+
             if response.status_code != 200:
+                proxy_manager.report_proxy_result(account_id, False)
                 return False, f"HTTP {response.status_code}"
-            
+
             data = response.json()
             status = data.get('status')
-            
+
             if status == 0:
+                proxy_manager.report_proxy_result(account_id, True)
                 # 状态 0 且 result 为空表示关键词存在
                 result = data.get('data', {}).get('result', [])
                 return len(result) == 0, data
@@ -62,6 +66,7 @@ class WordCheckSpider:
                 
         except Exception as e:
             log.error(f"WordCheckSpider 请求异常: {e}")
+            proxy_manager.report_proxy_result(account_id, False)
             return False, str(e)
 
 # 全局单例

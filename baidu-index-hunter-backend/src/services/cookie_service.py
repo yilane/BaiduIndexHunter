@@ -675,24 +675,26 @@ class CookieManager:
             endDate = end_date.strftime("%Y-%m-%d")
             
             ua = UserAgent()
+            # ascToken 与 User-Agent 绑定，cipher 和请求头必须使用同一个 UA，否则指纹不一致会被风控识别
+            user_agent = ua.random
             cookie_str = "; ".join([f"{k}={v}" for k, v in cookies.items()])
             url_cipher = f'https://index.baidu.com/v2/main/index.html#/trend/{word}?words={word}'
-            
+
             try:
                 cipher_js_path = self._get_cipher_js_path()
                 if not os.path.exists(cipher_js_path):
                     raise FileNotFoundError(f"Cipher-Text.js not found at {cipher_js_path}")
                 with open(cipher_js_path, 'r', encoding='utf-8') as f: js = f.read()
                 ctx = execjs.compile(js)
-                cipyer_text = ctx.call('ascToken', url_cipher, ua.random)
+                cipyer_text = ctx.call('ascToken', url_cipher, user_agent)
             except Exception as e:
                 log.error(f"Generate cipher failed for {account_id}: {e}")
                 cipyer_text = ""
-            
+
             headers = {
                 'Accept': 'application/json, text/plain, */*',
                 'Cipher-Text': cipyer_text,
-                'User-Agent': ua.random,
+                'User-Agent': user_agent,
                 "Cookie": cookie_str,
                 "Referer": "https://index.baidu.com/v2/main/index.html"
             }
