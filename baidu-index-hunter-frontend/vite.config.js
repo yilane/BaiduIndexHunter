@@ -22,7 +22,22 @@ export default defineConfig(({ mode }) => {
       })
     ],
     optimizeDeps: {
-      include: ['vue', 'axios', 'element-plus'],
+      // 启动时一次性预构建全部视图依赖，避免访问页面时按需发现新依赖
+      // 触发重新预构建，导致浏览器 504 (Outdated Optimize Dep)
+      include: [
+        'vue',
+        'vue-router',
+        'vue-i18n',
+        'pinia',
+        'axios',
+        'echarts',
+        'element-plus',
+        '@element-plus/icons-vue',
+        '@vueuse/core',
+        'socket.io-client',
+        'file-saver',
+        'xlsx',
+      ],
     },
     resolve: {
       alias: {
@@ -32,8 +47,8 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       host: true,
-      port: 5173,
-      strictPort: false,
+      port: Number(env.FRONTEND_PORT) || 5174,
+      strictPort: true,
       open: false,
       cors: true,
       proxy: {

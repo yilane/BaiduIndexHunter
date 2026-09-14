@@ -1,5 +1,5 @@
 import { createI18n } from 'vue-i18n'
-import zhCN from './locales/zh_cn.js'
+import zhCN from './locales/zh_CN.js'
 import en from './locales/en.js'
 import zhTW from './locales/zh-TW.js'
 import ja from './locales/ja.js'

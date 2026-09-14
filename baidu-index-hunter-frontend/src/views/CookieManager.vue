@@ -17,7 +17,6 @@ import {
 import axios from "axios";
 import CookieUsageChart from "@/components/CookieUsageChart.vue";
 import { useClipboard } from "@vueuse/core";
-import { useTaskStore } from "@/stores/task";
 import "element-plus/es/components/message/style/css";
 import "element-plus/es/components/message-box/style/css";
 import { Warning, View, Edit, Clock } from "@element-plus/icons-vue";
