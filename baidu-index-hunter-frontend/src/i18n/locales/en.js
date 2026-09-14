@@ -1946,4 +1946,5 @@ export default {
     "It is recommended to configure VITE_API_SECRET_KEY in the project root directory .env. Once configured, it will take effect permanently.",
   "views.settings.api_input_placeholder": "Enter API key here (auto-save)",
   "views.settings.api_key_saved": "API key saved",
+  "common.moreHidden": "{count} more not shown",
 };

@@ -1789,4 +1789,5 @@ export default {
     "推薦在項目根目錄 .env 中配置 VITE_API_SECRET_KEY，一次配置永久生效。",
   "views.settings.api_input_placeholder": "在此輸入 API 密鑰 (自動保存)",
   "views.settings.api_key_saved": "API 密鑰已保存",
+  "common.moreHidden": "還有 {count} 個未顯示",
 };

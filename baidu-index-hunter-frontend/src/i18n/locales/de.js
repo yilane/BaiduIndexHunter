@@ -2123,4 +2123,5 @@ export default {
   "views.settings.api_input_placeholder":
     "Geben Sie hier den API-Schlüssel ein (automatische Speicherung)",
   "views.settings.api_key_saved": "API-Schlüssel gespeichert",
+  "common.moreHidden": "{count} weitere ausgeblendet",
 };

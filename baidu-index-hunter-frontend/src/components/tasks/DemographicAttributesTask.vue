@@ -75,7 +75,7 @@
           ><div class="keywords-tags-container">
             <div class="keywords-tags">
               <el-tag
-                v-for="(keyword, index) in formData.keywords"
+                v-for="(keyword, index) in visibleKeywords"
                 :key="index"
                 closable
                 @close="removeKeyword(index)"
@@ -97,6 +97,16 @@
                   ><el-icon class="keyword-warning"
                     ><Warning /></el-icon></el-tooltip
               ></el-tag>
+              <el-tag
+                v-if="formData.keywords.length > 200"
+                type="info"
+                class="keyword-tag"
+                >{{
+                  $t("common.moreHidden", {
+                    count: formData.keywords.length - 200,
+                  })
+                }}</el-tag
+              >
             </div>
             <div class="keywords-actions">
               <el-button type="danger" plain size="small" @click="clearKeywords"
@@ -280,7 +290,7 @@
           </p>
           <div class="keywords-list">
             <el-tag
-              v-for="(keyword, index) in checkResults.notExistsKeywords"
+              v-for="(keyword, index) in checkResults.notExistsKeywords.slice(0, 300)"
               :key="index"
               type="danger"
               class="keyword-tag"
@@ -521,6 +531,12 @@ const taskOverviewDialogVisible = ref(false);
 
 // 关键词检查结果
 const keywordCheckResults = reactive<Record<string, boolean | null>>({});
+// 性能保护：关键词过多时只渲染前 200 个标签，避免一次性渲染数千个组件导致页面假死
+const MAX_VISIBLE_KEYWORDS = 200;
+const visibleKeywords = computed(() =>
+  formData.keywords.slice(0, MAX_VISIBLE_KEYWORDS),
+);
+
 const checkingKeywords = ref(false);
 const checkResultDialogVisible = ref(false);
 const checkResults = reactive({

@@ -1682,5 +1682,6 @@ export default {
   "views.logs.download_log": "导出当前日志",
   "views.logs.copy_items": "复制 {count} 条日志",
   "views.logs.copied": "已复制成功!",
-  "src-App-19c2993710803cda7-logs": "实时日志"
+  "src-App-19c2993710803cda7-logs": "实时日志",
+  "common.moreHidden": "还有 {count} 个未显示",
 }

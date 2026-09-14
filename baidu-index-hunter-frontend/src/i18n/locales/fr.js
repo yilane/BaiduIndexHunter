@@ -2125,4 +2125,5 @@ export default {
   "views.settings.api_input_placeholder":
     "Entrez la clé API ici (enregistrement automatique)",
   "views.settings.api_key_saved": "Clé API enregistrée",
+  "common.moreHidden": "{count} autres non affichés",
 };

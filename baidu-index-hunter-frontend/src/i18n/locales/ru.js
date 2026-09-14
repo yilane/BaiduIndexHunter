@@ -2083,4 +2083,5 @@ export default {
   "views.settings.api_input_placeholder":
     "Введите здесь ключ API (автосохранение)",
   "views.settings.api_key_saved": "Ключ API сохранен.",
+  "common.moreHidden": "ещё {count} не отображаются",
 };

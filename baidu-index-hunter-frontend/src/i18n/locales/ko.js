@@ -1934,4 +1934,5 @@ export default {
   "views.settings.api_input_placeholder":
     "여기에 API 키를 입력하세요(자동 저장)",
   "views.settings.api_key_saved": "API 키가 저장되었습니다",
+  "common.moreHidden": "{count}개 더 표시되지 않음",
 };

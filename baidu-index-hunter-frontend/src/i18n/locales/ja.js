@@ -2009,4 +2009,5 @@ export default {
   "views.settings.api_input_placeholder":
     "ここに API キーを入力します (自動保存)",
   "views.settings.api_key_saved": "APIキーが保存されました",
+  "common.moreHidden": "他 {count} 件は非表示",
 };

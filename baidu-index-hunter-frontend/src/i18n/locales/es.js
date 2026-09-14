@@ -2099,4 +2099,5 @@ export default {
   "views.settings.api_input_placeholder":
     "Ingrese la clave API aquí (guardado automático)",
   "views.settings.api_key_saved": "Clave API guardada",
+  "common.moreHidden": "{count} más no mostrados",
 };
