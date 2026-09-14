@@ -369,7 +369,8 @@ BaiduIndexHunter/
 │   ├── 数据大屏-总览.png
 │   ├── cookie管理.png
 │   └── ...
-├── start.sh                                    # 一键启动脚本（后端+前端）
+├── start.bat                                   # 一键启动脚本（Windows 双击运行）
+├── start.sh                                    # 一键启动脚本（Git Bash / Linux / macOS）
 ├── README.md                                   # 中文说明文档
 ├── README_EN.md                                # 英文说明文档
 ├── CONTRIBUTING.md                             # 贡献指南（中文）
@@ -561,6 +562,13 @@ npm install
 ---
 
 ### 四、启动服务
+
+#### 方式一：一键启动（推荐）
+
+- **Windows**：双击项目根目录的 `start.bat`（自动检查环境、安装缺失依赖并启动后端 + 前端）
+- **Git Bash / Linux / macOS**：执行 `./start.sh`
+
+#### 方式二：手动启动
 
 需同时启动后端和前端，建议使用两个终端窗口。
 
