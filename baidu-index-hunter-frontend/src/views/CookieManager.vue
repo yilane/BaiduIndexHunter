@@ -16,6 +16,8 @@ import {
 } from "@element-plus/icons-vue";
 import axios from "axios";
 import CookieUsageChart from "@/components/CookieUsageChart.vue";
+import ProxyBindingDialog from "@/components/ProxyBindingDialog.vue";
+import { Icon } from "@iconify/vue";
 import { useClipboard } from "@vueuse/core";
 import "element-plus/es/components/message/style/css";
 import "element-plus/es/components/message-box/style/css";
@@ -1112,6 +1114,50 @@ const updateAbSr = async () => {
     ElMessage.error($t("views.cookiemanager.gp1dd8"));
   } finally {
     updatingAbSr.value = false;
+  }
+};
+
+// ===== 账号代理绑定 =====
+const proxyDialogVisible = ref(false);
+const proxyDialogAccount = ref("");
+const proxyDialogCurrent = ref<string | null>(null);
+
+// 打开绑定/更换对话框（更换时只展示脱敏地址，不回填原始密码）
+const openProxyDialog = (row: any) => {
+  proxyDialogAccount.value = row.account_id;
+  proxyDialogCurrent.value =
+    row.proxy_binding && row.proxy_binding.is_bound
+      ? row.proxy_binding.display_url
+      : null;
+  proxyDialogVisible.value = true;
+};
+
+// 解除绑定：确认后账号才恢复直连（设计文档 §12.2）
+const unbindProxy = async (row: any) => {
+  try {
+    await ElMessageBox.confirm(
+      $t("views.cookiemanager.proxy.unbindConfirm"),
+      $t("views.cookiemanager.proxy.column"),
+      {
+        confirmButtonText: $t("views.cookiemanager.proxy.unbind"),
+        cancelButtonText: $t("views.cookiemanager.proxy.cancel"),
+        type: "warning",
+      },
+    );
+    const response = await axios.delete(
+      `${apiBaseUrl}/admin/cookie/proxy-binding/${encodeURIComponent(row.account_id)}`,
+    );
+    if (response.data.code === 10000) {
+      ElMessage.success($t("views.cookiemanager.proxy.unbound"));
+      loadCookies();
+    } else {
+      ElMessage.error(response.data.msg);
+    }
+  } catch (error: any) {
+    if (error !== "cancel") {
+      console.error("解除代理绑定失败", error);
+      ElMessage.error($t("views.cookiemanager.proxy.saveFailed"));
+    }
   }
 };
 
@@ -2713,6 +2759,70 @@ const batchUnban = async () => {
               </template>
             </el-table-column>
             <el-table-column
+              :label="$t('views.cookiemanager.proxy.column')"
+              width="220"
+            >
+              <template #default="scope">
+                <div
+                  v-if="
+                    scope.row.proxy_binding && scope.row.proxy_binding.is_bound
+                  "
+                  class="proxy-cell"
+                >
+                  <el-tooltip
+                    :content="scope.row.proxy_binding.display_url"
+                    placement="top"
+                    :hide-after="0"
+                  >
+                    <span class="proxy-url">{{
+                      scope.row.proxy_binding.display_url
+                    }}</span>
+                  </el-tooltip>
+                  <el-tag
+                    v-if="scope.row.proxy_binding.status === 'cooling_down'"
+                    size="small"
+                    type="warning"
+                  >
+                    <Icon icon="mdi:connection" />&nbsp;{{
+                      $t("views.cookiemanager.proxy.unavailable")
+                    }}
+                  </el-tag>
+                  <el-button
+                    v-else
+                    link
+                    type="primary"
+                    size="small"
+                    @click="openProxyDialog(scope.row)"
+                  >
+                    <Icon icon="mdi:swap-horizontal" />&nbsp;{{
+                      $t("views.cookiemanager.proxy.change")
+                    }}
+                  </el-button>
+                  <el-button
+                    link
+                    type="danger"
+                    size="small"
+                    @click="unbindProxy(scope.row)"
+                  >
+                    <Icon icon="mdi:link-off" />&nbsp;{{
+                      $t("views.cookiemanager.proxy.unbind")
+                    }}
+                  </el-button>
+                </div>
+                <el-button
+                  v-else
+                  link
+                  type="primary"
+                  size="small"
+                  @click="openProxyDialog(scope.row)"
+                >
+                  <Icon icon="mdi:lan-connect" />&nbsp;{{
+                    $t("views.cookiemanager.proxy.add")
+                  }}
+                </el-button>
+              </template>
+            </el-table-column>
+            <el-table-column
               :label="$t('views.cookiemanager.8j8u6u')"
               width="150"
               sortable
@@ -2795,6 +2905,13 @@ const batchUnban = async () => {
         </el-card>
       </el-col>
     </el-row>
+    <!-- 绑定/更换代理对话框 -->
+    <ProxyBindingDialog
+      v-model="proxyDialogVisible"
+      :account-id="proxyDialogAccount"
+      :current-display-url="proxyDialogCurrent"
+      @bound="loadCookies"
+    />
     <!-- Cookie使用量图表卡片 -->
     <el-card class="usage-chart-card" shadow="hover">
       <template #header>
@@ -3863,5 +3980,20 @@ const batchUnban = async () => {
   border-bottom: 1px solid var(--color-border);
   color: var(--color-primary);
   font-weight: 600;
+}
+
+.proxy-cell {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.proxy-url {
+  font-family: monospace;
+  font-size: 12px;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>
