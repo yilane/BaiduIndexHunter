@@ -13,13 +13,21 @@ class ProxyUrlError(ValueError):
 
 
 def normalize_proxy_url(raw: str) -> str:
-    """规范化：省略协议补 http://；socks5:// 升级为 socks5h://（DNS 经代理解析，避免本机 DNS 泄露）"""
+    """
+    规范化：省略协议补 http://；socks5:// 升级为 socks5h://（DNS 经代理解析，避免本机 DNS 泄露）；
+    兼容代理商标签常见的 host:port:user:pass 四段冒号格式，重排为标准 user:pass@host:port。
+    含 @ 的标准写法不受影响；密码含冒号的地址必须用标准写法输入。
+    """
     url = (raw or '').strip()
-    if '://' not in url:
-        url = f'http://{url}'
-    scheme, rest = url.split('://', 1)
+    scheme, rest = 'http', url
+    if '://' in url:
+        scheme, rest = url.split('://', 1)
     if scheme == 'socks5':
         scheme = 'socks5h'
+    parts = rest.split(':')
+    if len(parts) == 4 and parts[1].isdigit():
+        # host:port:user:pass -> user:pass@host:port
+        rest = f'{parts[2]}:{parts[3]}@{parts[0]}:{parts[1]}'
     return f'{scheme}://{rest}'
 
 

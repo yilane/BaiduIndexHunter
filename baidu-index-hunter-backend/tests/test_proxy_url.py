@@ -26,6 +26,29 @@ class TestNormalize(unittest.TestCase):
     def test_strips_whitespace(self):
         self.assertEqual(normalize_proxy_url('  1.2.3.4:8080 \n'), 'http://1.2.3.4:8080')
 
+    def test_host_port_user_pass_reordered_to_standard(self):
+        # 代理商标签常见的四段冒号格式 -> user:pass@host:port
+        self.assertEqual(
+            normalize_proxy_url('socks5://27.128.152.218:9102:eryue222:abc2568'),
+            'socks5h://eryue222:abc2568@27.128.152.218:9102')
+
+    def test_four_part_without_scheme_gets_http(self):
+        self.assertEqual(
+            normalize_proxy_url('1.2.3.4:8080:tom:pass'),
+            'http://tom:pass@1.2.3.4:8080')
+
+    def test_standard_auth_not_reordered(self):
+        # 已是标准写法（含 @）时不受四段重排影响
+        self.assertEqual(
+            normalize_proxy_url('socks5h://tom:pass@1.2.3.4:1080'),
+            'socks5h://tom:pass@1.2.3.4:1080')
+
+    def test_three_part_left_alone(self):
+        # host:port:user（缺密码）不重排，交给校验层报错
+        self.assertEqual(
+            normalize_proxy_url('1.2.3.4:8080:tom'),
+            'http://1.2.3.4:8080:tom')
+
 
 class TestValidate(unittest.TestCase):
     def test_valid_urls(self):
@@ -36,8 +59,16 @@ class TestValidate(unittest.TestCase):
             'socks5://user:pass@1.2.3.4:1080',
             'https://proxy.example.com:3128',
             'socks5h://1.2.3.4:1080',
+            # 四段冒号格式（自动重排为标准格式后校验通过）
+            'socks5://27.128.152.218:9102:eryue222:abc2568',
+            '1.2.3.4:8080:user:pass',
         ):
             self.assertTrue(validate_proxy_url(url), url)
+
+    def test_four_part_validates_to_standard_form(self):
+        self.assertEqual(
+            validate_proxy_url('socks5://27.128.152.218:9102:eryue222:abc2568'),
+            'socks5h://eryue222:abc2568@27.128.152.218:9102')
 
     def test_socks5_normalized_to_socks5h(self):
         self.assertEqual(
