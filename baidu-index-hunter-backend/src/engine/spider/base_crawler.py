@@ -704,16 +704,24 @@ class BaseCrawler:
         bar_width = 30
         filled = int(bar_width * current_percent / 100)
         bar = chr(9608) * filled + chr(9617) * (bar_width - filled)  # █ and ░
-        
+
         progress_line = (
             f"\r[{self.task_type}] {bar} {current_percent:.2f}% "
             f"| {self.completed_tasks} done, {self.failed_tasks} fail / {self.total_tasks} "
             f"| {speed:.1f}/s | ETA: {eta_str} | elapsed: {elapsed_str}"
         )
-        
+
         # \r 覆盖 + \033[K 清除行尾残余字符
-        sys.stdout.write(progress_line + '\033[K')
-        sys.stdout.flush()
+        # Windows GBK 控制台无法编码 █/░，降级为 ASCII 字符
+        try:
+            sys.stdout.write(progress_line + '\033[K')
+            sys.stdout.flush()
+        except UnicodeEncodeError:
+            ascii_bar = '#' * filled + '-' * (bar_width - filled)
+            sys.stdout.write(f"\r[{self.task_type}] {ascii_bar} {current_percent:.2f}% "
+                             f"| {self.completed_tasks} done, {self.failed_tasks} fail / {self.total_tasks} "
+                             f"| {speed:.1f}/s | ETA: {eta_str} | elapsed: {elapsed_str}\033[K")
+            sys.stdout.flush()
         
         # 同时推送到前端日志控制台（标记 type=progress，前端覆盖式显示）
         try:
@@ -736,7 +744,11 @@ class BaseCrawler:
     def _finish_progress_bar(self):
         """结束进度条行（打印换行符），以便后续日志正常输出"""
         if self._last_report_time > 0:
-            sys.stdout.write('\n')
+            try:
+                sys.stdout.write('\n')
+                sys.stdout.flush()
+            except UnicodeEncodeError:
+                pass
             sys.stdout.flush()
 
     def _update_task_db_status_with_speed(self, status: str, progress: float):

@@ -111,7 +111,15 @@ def setup_unified_logger(console_max_logs=3000):
     
     # 清除loguru默认处理程序
     logger.remove()
-    
+
+    # Windows GBK 控制台兼容：允许无法编码的字符降级为 '?'，避免 █ ░ 等字符触发 UnicodeEncodeError。
+    # 注意必须原地 reconfigure，不能新建 TextIOWrapper（旧 wrapper 被 GC 时会关闭底层 buffer）
+    try:
+        if sys.stdout and hasattr(sys.stdout, 'reconfigure'):
+            sys.stdout.reconfigure(errors='replace')
+    except Exception:
+        pass
+
     # 添加控制台输出（统一格式）
     logger.add(
         sys.stdout,
@@ -182,7 +190,15 @@ def setup_unified_logger(console_max_logs=3000):
     
     # 清除loguru默认处理程序
     logger.remove()
-    
+
+    # Windows GBK 控制台兼容：允许无法编码的字符降级为 '?'，避免 █ ░ 等字符触发 UnicodeEncodeError。
+    # 注意必须原地 reconfigure，不能新建 TextIOWrapper（旧 wrapper 被 GC 时会关闭底层 buffer）
+    try:
+        if sys.stdout and hasattr(sys.stdout, 'reconfigure'):
+            sys.stdout.reconfigure(errors='replace')
+    except Exception:
+        pass
+
     # 添加控制台输出（统一格式）
     logger.add(
         sys.stdout,
