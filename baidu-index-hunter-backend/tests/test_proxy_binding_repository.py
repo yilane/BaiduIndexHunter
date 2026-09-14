@@ -38,6 +38,9 @@ class TestProxyBindingRepository(unittest.TestCase):
     def test_upsert_then_get(self):
         model = self.repo.upsert('acc1', 'http://1.2.3.4:8080')
         self.assertIsNotNone(model.id)
+        # 时间列由数据库 DEFAULT CURRENT_TIMESTAMP 填充，应用侧不得显式插 NULL
+        self.assertIsNotNone(model.create_time)
+        self.assertIsNotNone(model.update_time)
         row = self.repo.get_by_account('acc1')
         self.assertEqual(row.proxy_url, 'http://1.2.3.4:8080')
 
