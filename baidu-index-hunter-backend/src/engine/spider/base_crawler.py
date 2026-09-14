@@ -81,12 +81,12 @@ class BaseCrawler:
         return self.cookie_rotator.report_cookie_status(account_id, is_valid, permanent)
 
     def _get_proxies(self, account_id: str) -> Optional[Dict]:
-        """获取该账号粘性绑定的出口代理（未启用代理时返回 None，直连）"""
+        """获取该账号绑定集内轮转的出口代理（未启用代理时返回 None，直连）"""
         return proxy_manager.get_proxies(account_id)
 
-    def _report_proxy_result(self, account_id: str, success: bool):
-        """上报代理请求结果，连续失败会触发账号换绑出口 IP"""
-        proxy_manager.report_proxy_result(account_id, success)
+    def _report_proxy_result(self, account_id: str, success: bool, proxies: Optional[Dict] = None):
+        """上报代理请求结果，连续失败会触发出口剔除与补绑；proxies 传本次实际使用的代理可精确归因"""
+        proxy_manager.report_proxy_result(account_id, success, proxies)
 
 
     def _apply_output_format(self, output_format=None, **kwargs):

@@ -115,6 +115,7 @@ SPIDER_CONFIG = {
     'proxy_auth': os.getenv('SPIDER_PROXY_AUTH', ''),  # 代理认证信息（user:pass，代理URL已含认证时可留空）
     'proxy_max_failures': int(os.getenv('SPIDER_PROXY_MAX_FAILURES', 3)),  # 代理连续失败多少次后冷却剔除
     'proxy_cooldown': int(os.getenv('SPIDER_PROXY_COOLDOWN', 600)),  # 被剔除代理的冷却时长（秒）
+    'proxy_bind_size': int(os.getenv('SPIDER_PROXY_BIND_SIZE', 2)),  # 每个账号绑定的出口IP数量（1~2 为宜）
 }
 
 # 输出配置

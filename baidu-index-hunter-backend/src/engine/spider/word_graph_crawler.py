@@ -71,17 +71,18 @@ class WordGraphCrawler(BaseCrawler):
             headers['Referer'] = self.word_graph_url
             
             log.info(f"[{self.task_type}] Requesting: {keyword} @ {datelist}")
+            proxies = self._get_proxies(account_id)
             response = requests.get(
                 url=url,
                 headers=headers,
                 cookies=cookie_dict,
-                proxies=self._get_proxies(account_id),
+                proxies=proxies,
                 timeout=15
             )
 
             if response.status_code != 200:
                 self.cookie_rotator.report_cookie_status(account_id, False)
-                self._report_proxy_result(account_id, False)
+                self._report_proxy_result(account_id, False, proxies)
                 return None
                 
             result = response.json()
@@ -95,7 +96,7 @@ class WordGraphCrawler(BaseCrawler):
                 return None
                 
             self.cookie_rotator.report_cookie_status(account_id, True)
-            self._report_proxy_result(account_id, True)
+            self._report_proxy_result(account_id, True, proxies)
             return result
             
         except Exception as e:

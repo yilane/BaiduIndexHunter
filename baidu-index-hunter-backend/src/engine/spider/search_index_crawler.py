@@ -99,13 +99,14 @@ class SearchIndexCrawler(BaseCrawler):
         # 获取Cipher-Text (使用第一个关键词)
         cipher_text = self._get_cipher_text(keywords[0])
         headers = self._get_common_headers(cipher_text)
-        
+        proxies = self._get_proxies(account_id)
+
         response = requests.get(url, cookies=cookie_dict, headers=headers,
-                                proxies=self._get_proxies(account_id), timeout=15)
+                                proxies=proxies, timeout=15)
 
         if response.status_code != 200:
             log.error(f"请求失败: {response.status_code}")
-            self._report_proxy_result(account_id, False)
+            self._report_proxy_result(account_id, False, proxies)
             return None
 
         data = response.json()
@@ -123,13 +124,13 @@ class SearchIndexCrawler(BaseCrawler):
         elif status == 10018:  # 百度风控：疑似异常访问（IP/账号被限流）
             log.warning(f"百度指数风控拦截（10018），IP或账号已被限流，请降低频率/更换Cookie/更换IP后稍后重试: {data.get('message', '')[:80]}")
             self._report_cookie_status(account_id, False)
-            self._report_proxy_result(account_id, False)  # 10018 与出口IP相关，计入代理失败以触发换绑
+            self._report_proxy_result(account_id, False, proxies)  # 10018 与出口IP相关，计入代理失败以触发换绑
             return None
         elif status != 0:
             log.error(f"请求失败: {data}")
             return None
 
-        self._report_proxy_result(account_id, True)
+        self._report_proxy_result(account_id, True, proxies)
         return data, cookie_dict
     
     def _process_search_index_data(self, data, cookie, keyword, city_code, city_name, start_date, end_date):

@@ -34,24 +34,25 @@ class WordCheckSpider:
             return False, "无可用Cookie"
         
         try:
+            proxies = proxy_manager.get_proxies(account_id)
             response = requests.get(
                 self.check_url,
                 headers=self.headers,
                 cookies=cookie_dict,
                 params={"word": word},
-                proxies=proxy_manager.get_proxies(account_id),
+                proxies=proxies,
                 timeout=10
             )
 
             if response.status_code != 200:
-                proxy_manager.report_proxy_result(account_id, False)
+                proxy_manager.report_proxy_result(account_id, False, proxies)
                 return False, f"HTTP {response.status_code}"
 
             data = response.json()
             status = data.get('status')
 
             if status == 0:
-                proxy_manager.report_proxy_result(account_id, True)
+                proxy_manager.report_proxy_result(account_id, True, proxies)
                 # 状态 0 且 result 为空表示关键词存在
                 result = data.get('data', {}).get('result', [])
                 return len(result) == 0, data
@@ -68,6 +69,5 @@ class WordCheckSpider:
             log.error(f"WordCheckSpider 请求异常: {e}")
             proxy_manager.report_proxy_result(account_id, False)
             return False, str(e)
-
 # 全局单例
 word_check_spider = WordCheckSpider()

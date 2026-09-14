@@ -126,13 +126,14 @@ class FeedIndexCrawler(BaseCrawler):
             'Referer': BAIDU_INDEX_API['referer'],
             'User-Agent': self.ua.random,
         }
-        
+
+        proxies = self._get_proxies(account_id)
         response = requests.get(url, cookies=cookie_dict, headers=headers,
-                                proxies=self._get_proxies(account_id), timeout=15)
+                                proxies=proxies, timeout=15)
 
         if response.status_code != 200:
             log.error(f"请求失败: {response.status_code}")
-            self._report_proxy_result(account_id, False)
+            self._report_proxy_result(account_id, False, proxies)
             return None
             
         data = response.json()
@@ -150,13 +151,13 @@ class FeedIndexCrawler(BaseCrawler):
             return None
         elif status == 1:  # 无数据 (正常情况，如日期太早)
             log.info(f"关键词 {keywords} 在城市 {area} 无数据 (status: 1)")
-            self._report_proxy_result(account_id, True)
+            self._report_proxy_result(account_id, True, proxies)
             return data, cookie_dict
         elif status != 0:
             log.error(f"请求失败: {data}")
             return None
 
-        self._report_proxy_result(account_id, True)
+        self._report_proxy_result(account_id, True, proxies)
 
         # 打印调试信息：检查返回的数据结构
         log.debug(f"API响应状态: status={status}, 关键词数量: {len(keywords)}, 城市代码: {area}")

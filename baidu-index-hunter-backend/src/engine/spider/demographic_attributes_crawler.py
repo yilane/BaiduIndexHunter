@@ -73,19 +73,20 @@ class DemographicAttributesCrawler(BaseCrawler):
             params = [('wordlist[]', kw) for kw in keywords]
             
             log.info(f"[{self.task_type}] Requesting demographic attributes: {keywords}")
+            proxies = self._get_proxies(account_id)
             response = requests.get(
                 url=self.social_api_url,
                 headers=headers,
                 cookies=cookie_dict,
                 params=params,
-                proxies=self._get_proxies(account_id),
+                proxies=proxies,
                 timeout=15
             )
 
             if response.status_code != 200:
                 log.error(f"[{self.task_type}] HTTP Error: {response.status_code}")
                 self.cookie_rotator.report_cookie_status(account_id, False)
-                self._report_proxy_result(account_id, False)
+                self._report_proxy_result(account_id, False, proxies)
                 return None
             
             result = response.json()
@@ -101,7 +102,7 @@ class DemographicAttributesCrawler(BaseCrawler):
                 return None
                 
             self.cookie_rotator.report_cookie_status(account_id, True)
-            self._report_proxy_result(account_id, True)
+            self._report_proxy_result(account_id, True, proxies)
             return result
             
         except Exception as e:
