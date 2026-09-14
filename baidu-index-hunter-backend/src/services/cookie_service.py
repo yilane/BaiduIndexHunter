@@ -157,7 +157,12 @@ class CookieManager:
                 # But repo filter should have handled this mostly.
                 # Just keep result structure
                 result.append(result_item)
-            
+
+            # 批量附加代理绑定状态（单次查询避免 N+1，设计文档 §8.1/§13.1）
+            bindings = self.get_proxy_bindings_for_accounts(paginated_account_ids)
+            for item in result:
+                item['proxy_binding'] = bindings.get(item['account_id'])
+
             return {
                 'items': result,
                 'total': total_accounts,
@@ -201,6 +206,66 @@ class CookieManager:
         except Exception as e:
             log.error(f"Service 获取封禁账号列表失败: {e}")
             raise e
+
+    # ================= 账号代理绑定（设计文档 §13） =================
+
+    def get_proxy_bindings_for_accounts(self, account_ids):
+        """批量获取账号绑定状态（列表页使用，单次查询）"""
+        from src.data.repositories.proxy_binding_repository import proxy_binding_repo
+        from src.services.account_proxy_manager import account_proxy_manager
+        bindings = proxy_binding_repo.get_by_accounts(account_ids or [])
+        result = {}
+        for account_id in (account_ids or []):
+            row = bindings.get(account_id)
+            result[account_id] = account_proxy_manager.binding_status(row.proxy_url if row else None)
+        return result
+
+    def save_proxy_binding(self, account_id: str, raw_proxy_url: str) -> dict:
+        """验证账号 -> 验证并规范化地址 -> UPSERT -> 刷新缓存 -> 返回脱敏状态（§13.2）"""
+        from src.utils.proxy_url import validate_proxy_url
+        from src.services.account_proxy_manager import account_proxy_manager
+
+        if not self.repo.get_cookies_by_account_id(account_id):
+            raise ValueError(f"账号 {account_id} 不存在")
+        normalized = validate_proxy_url(raw_proxy_url)  # 非法时抛 ProxyUrlError
+        account_proxy_manager.bind(account_id, normalized)
+        return account_proxy_manager.get_status(account_id)
+
+    def unbind_proxy_binding(self, account_id: str) -> dict:
+        """解除绑定（幂等）；仅当该代理不再被其他账号引用时清除共享健康状态（§13.3/§16）"""
+        from src.data.repositories.proxy_binding_repository import proxy_binding_repo
+        from src.services.account_proxy_manager import account_proxy_manager
+        removed_url = account_proxy_manager.unbind(account_id)
+        if removed_url and not proxy_binding_repo.get_account_ids_by_proxy(removed_url):
+            account_proxy_manager.clear_health(removed_url)
+        return {'was_bound': removed_url is not None}
+
+    def test_proxy_binding(self, account_id: str, raw_proxy_url=None) -> dict:
+        """测试候选或已绑定代理；不保存绑定、不影响健康状态（§13.4）"""
+        import time as _time
+        import requests as _requests
+        from src.utils.proxy_url import validate_proxy_url, mask_proxy_url, redact_proxy_secret
+        from src.services.account_proxy_manager import account_proxy_manager
+
+        if raw_proxy_url:
+            candidate = validate_proxy_url(raw_proxy_url)
+        else:
+            candidate = account_proxy_manager.get_bound_proxy_url(account_id)
+        if not candidate:
+            raise ValueError("该账号未绑定代理，且未提供待测试地址")
+
+        proxies = {'http': candidate, 'https': candidate}
+        start = _time.perf_counter()
+        try:
+            resp = _requests.get('https://index.baidu.com/', proxies=proxies, timeout=10)
+            elapsed_ms = int((_time.perf_counter() - start) * 1000)
+            ok = resp.status_code < 400
+            error = None if ok else f"HTTP {resp.status_code}"
+        except Exception as e:
+            elapsed_ms = int((_time.perf_counter() - start) * 1000)
+            ok, error = False, redact_proxy_secret(str(e)[:200], candidate)
+        return {'success': ok, 'elapsed_ms': elapsed_ms,
+                'display_url': mask_proxy_url(candidate), 'error': error}
 
     # ================= 原始方法重构 (使用Repo) =================
 

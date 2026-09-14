@@ -32,8 +32,9 @@ class TestCookieServiceLogic(unittest.TestCase):
         
         self.service.repo.get_cookies_by_account_ids.return_value = [mock_cookie_1, mock_cookie_2]
 
-        # 2. Call service method (page 1, limit 2)
-        result = self.service.get_cookie_list_with_pagination(page=1, limit=2)
+        # 2. Call service method (page 1, limit 2)；代理绑定批量附加依赖单独测试（test_proxy_binding_api.py）
+        with patch.object(self.service, 'get_proxy_bindings_for_accounts', return_value={}):
+            result = self.service.get_cookie_list_with_pagination(page=1, limit=2)
 
         # 3. Assertions
         self.assertEqual(result['total'], 3)

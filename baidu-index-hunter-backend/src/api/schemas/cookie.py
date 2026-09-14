@@ -49,7 +49,27 @@ class UpdateAccountIdRequest(BaseModel):
     new_account_id: str = Field(..., description="新账号ID")
 
 
+class SaveProxyBindingRequest(BaseModel):
+    """保存/更换账号代理绑定请求"""
+    proxy_url: str = Field(..., min_length=1, description="代理地址，如 socks5://user:pass@1.2.3.4:1080")
+
+
+class TestProxyBindingRequest(BaseModel):
+    """测试代理请求：测试已有绑定只传 account_id；测试候选地址时传 proxy_url（不保存）"""
+    account_id: str = Field(..., description="账号ID")
+    proxy_url: Optional[str] = Field(None, description="待测试的候选代理地址")
+
+
 # ============== 响应 Schema ==============
+
+class ProxyBindingInfo(BaseModel):
+    """绑定状态（Cookie 列表项 proxy_binding 字段与保存接口返回共用）"""
+    is_bound: bool = Field(False, description="是否已绑定")
+    display_url: Optional[str] = Field(None, description="脱敏后的代理地址")
+    scheme: Optional[str] = Field(None, description="代理协议")
+    status: str = Field('unbound', description="unbound / active / cooling_down")
+    cooldown_until: Optional[str] = Field(None, description="冷却截止时间")
+
 
 class CookieItemResponse(BaseModel):
     """Cookie 列表项"""
@@ -59,6 +79,7 @@ class CookieItemResponse(BaseModel):
     is_available: bool = Field(True, description="是否可用")
     is_permanently_banned: bool = Field(False, description="是否永久封禁")
     temp_ban_until: Optional[datetime] = Field(None, description="临时封禁到期时间")
+    proxy_binding: Optional[ProxyBindingInfo] = Field(None, description="代理绑定状态")
 
 
 class CookieListResponse(BaseModel):

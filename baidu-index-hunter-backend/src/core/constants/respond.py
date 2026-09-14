@@ -53,6 +53,10 @@ class ResponseCode:
     TASK_CANCELED_MSG = "任务已取消"
     IP_BANNED = 10210
     IP_BANNED_MSG = "IP已被封禁，请更换IP"
+    PROXY_UNAVAILABLE = 10211
+    PROXY_UNAVAILABLE_MSG = "绑定代理不可用，禁止直连"
+    NO_ROUTABLE_ACCOUNT = 10212
+    NO_ROUTABLE_ACCOUNT_MSG = "没有可用账号线路"
     
     # 认证相关错误 (10300-10399)
     UNAUTHORIZED = 10300

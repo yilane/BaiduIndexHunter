@@ -15,6 +15,9 @@ from src.api.schemas.cookie import (
     BanAccountRequest,
     UpdateCookieRequest,
     UpdateAccountIdRequest,
+    SaveProxyBindingRequest,
+    TestProxyBindingRequest,
+    ProxyBindingInfo,
     ListCookiesRequest,
     CookieListResponse,
     CookiePoolStatusResponse,
@@ -27,6 +30,7 @@ from src.api.schemas.cookie import (
 from src.api.utils.validators import validate_json, validate_args
 from src.api.utils.swagger import create_swagger_spec
 from src.core.auth import auth_before_request
+from src.utils.proxy_url import ProxyUrlError
 
 # 创建蓝图
 admin_cookie_bp = Blueprint('admin_cookie', __name__, url_prefix='/api/admin/cookie')
@@ -166,6 +170,28 @@ SYNC_TO_REDIS_SPEC = create_swagger_spec(
 UPDATE_AB_SR_SPEC = create_swagger_spec(
     summary="更新所有账号的ab_sr cookie值",
     tags=["Cookie管理"]
+)
+
+SAVE_PROXY_BINDING_SPEC = create_swagger_spec(
+    request_schema=SaveProxyBindingRequest,
+    response_schema=ProxyBindingInfo,
+    summary="保存/更换账号绑定的代理（覆盖原绑定）",
+    tags=["Cookie管理"],
+    parameters=[{'name': 'account_id', 'in': 'path', 'type': 'string', 'required': True}],
+    request_in="body"
+)
+
+DELETE_PROXY_BINDING_SPEC = create_swagger_spec(
+    summary="解除账号代理绑定（幂等）",
+    tags=["Cookie管理"],
+    parameters=[{'name': 'account_id', 'in': 'path', 'type': 'string', 'required': True}]
+)
+
+TEST_PROXY_BINDING_SPEC = create_swagger_spec(
+    request_schema=TestProxyBindingRequest,
+    summary="测试代理连通性（测试候选地址不会保存绑定）",
+    tags=["Cookie管理"],
+    request_in="body"
 )
 
 
@@ -480,6 +506,51 @@ def update_ab_sr():
     except Exception as e:
 
         return jsonify(ResponseFormatter.error(ResponseCode.SERVER_ERROR, f"更新ab_sr失败: {str(e)}"))
+
+@admin_cookie_bp.route('/proxy-binding/<account_id>', methods=['PUT'])
+@swag_from(SAVE_PROXY_BINDING_SPEC)
+@validate_json(SaveProxyBindingRequest)
+def save_proxy_binding(validated_data: SaveProxyBindingRequest, account_id: str):
+    """保存/更换账号绑定的代理（重复调用覆盖原绑定，设计文档 §13.2）"""
+    try:
+        status = cookie_service.save_proxy_binding(account_id, validated_data.proxy_url)
+        return jsonify(ResponseFormatter.success(status, "代理绑定成功"))
+    except ProxyUrlError as e:
+        return jsonify(ResponseFormatter.error(ResponseCode.PARAM_ERROR, str(e)))
+    except ValueError as e:
+        return jsonify(ResponseFormatter.error(ResponseCode.NOT_FOUND, str(e)))
+    except Exception as e:
+        log.error(f"保存代理绑定失败: {e}")
+        return jsonify(ResponseFormatter.error(ResponseCode.SERVER_ERROR, f"保存代理绑定失败: {e}"))
+
+
+@admin_cookie_bp.route('/proxy-binding/<account_id>', methods=['DELETE'])
+@swag_from(DELETE_PROXY_BINDING_SPEC)
+def delete_proxy_binding(account_id: str):
+    """解除账号代理绑定（幂等，设计文档 §13.3）"""
+    try:
+        result = cookie_service.unbind_proxy_binding(account_id)
+        return jsonify(ResponseFormatter.success(result, "已解除绑定，账号将恢复直连"))
+    except Exception as e:
+        log.error(f"解除代理绑定失败: {e}")
+        return jsonify(ResponseFormatter.error(ResponseCode.SERVER_ERROR, f"解除代理绑定失败: {e}"))
+
+
+@admin_cookie_bp.route('/proxy-binding/test', methods=['POST'])
+@swag_from(TEST_PROXY_BINDING_SPEC)
+@validate_json(TestProxyBindingRequest)
+def test_proxy_binding(validated_data: TestProxyBindingRequest):
+    """测试代理连通性（不保存绑定、不影响健康状态，设计文档 §13.4）"""
+    try:
+        result = cookie_service.test_proxy_binding(validated_data.account_id, validated_data.proxy_url)
+        return jsonify(ResponseFormatter.success(result))
+    except ProxyUrlError as e:
+        return jsonify(ResponseFormatter.error(ResponseCode.PARAM_ERROR, str(e)))
+    except ValueError as e:
+        return jsonify(ResponseFormatter.error(ResponseCode.PARAM_ERROR, str(e)))
+    except Exception as e:
+        log.error(f"测试代理失败: {e}")
+        return jsonify(ResponseFormatter.error(ResponseCode.SERVER_ERROR, f"测试代理失败: {e}"))
 
 @admin_cookie_bp.route('/usage', methods=['GET'])
 def get_cookie_usage():
