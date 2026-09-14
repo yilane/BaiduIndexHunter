@@ -23,6 +23,8 @@ from src.engine.crypto.ab_sr_updater import AbSrUpdater
 from src.services.account_request_client import account_request_client
 from src.services.account_proxy_manager import BoundProxyUnavailableError
 from src.services.account_request_client import PROXY_CONNECTION_ERRORS
+from src.data.repositories.account_lifecycle_repository import account_lifecycle_repo
+from src.services.account_proxy_manager import account_proxy_manager
 
 def _get_cipher_js_path():
     """获取Cipher-Text.js文件的绝对路径（模块级函数，便于测试替换）"""
@@ -484,17 +486,19 @@ class CookieManager:
     def delete_by_account_id(self, account_id):
         """根据账号ID删除所有相关cookie"""
         try:
-            deleted_count = self.repo.delete_by_account_id(account_id)
+            deleted_count = account_lifecycle_repo.delete_account(account_id)
             if deleted_count > 0 and self.redis_client:
                  # Check if need decrese count - Simplified: yes if it was available
                 self.redis_client.hdel(self.REDIS_COOKIES_KEY, account_id)
                 self.redis_client.hdel(self.REDIS_COOKIE_STATUS_KEY, account_id)
                 self.redis_client.hdel(self.REDIS_COOKIE_BAN_KEY, account_id)
-                
+
                 # Re-sync count to be safe
                 available_ids = self.repo.get_available_account_ids()
                 self.redis_client.set(self.REDIS_COOKIE_COUNT_KEY, len(available_ids))
-            
+
+            # 数据库事务提交后同步代理内存缓存（设计文档 §8.4）
+            account_proxy_manager.invalidate_account(account_id)
             return deleted_count
         except Exception as e:
             log.error(f"删除cookie失败: {e}")
@@ -635,11 +639,14 @@ class CookieManager:
                 self.redis_client.hdel(self.REDIS_COOKIE_STATUS_KEY, old_account_id)
                 self.redis_client.hdel(self.REDIS_COOKIE_BAN_KEY, old_account_id)
             
-            updated_count = self.repo.update_account_id(old_account_id, new_account_id)
-            
-            # Since IDs changed, it's safer to just sync redis for this account if needed, 
+            updated_count = account_lifecycle_repo.rename_account(old_account_id, new_account_id)
+
+            # Since IDs changed, it's safer to just sync redis for this account if needed,
             # but getting the new ID's status might be complex if we don't know if update succeeded fully
             # Simplified: Let periodic sync handle it or user manual sync.
+            if updated_count > 0:
+                account_proxy_manager.invalidate_account(old_account_id)
+                account_proxy_manager.invalidate_account(new_account_id)
             return updated_count
         except Exception as e:
             log.error(f"更新账号ID失败: {e}")

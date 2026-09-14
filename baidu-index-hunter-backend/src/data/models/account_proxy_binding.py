@@ -12,7 +12,7 @@ class AccountProxyBindingModel(BaseDataModel, table=True):
     __tablename__ = "account_proxy_bindings"
 
     id: Optional[int] = Field(default=None, primary_key=True, description="自增ID")
-    account_id: str = Field(..., max_length=50, description="账号ID")
+    account_id: str = Field(..., max_length=50, unique=True, description="账号ID")
     proxy_url: str = Field(..., max_length=1024, description="规范化后的完整代理地址")
     create_time: Optional[datetime] = Field(None, description="创建时间")
     update_time: Optional[datetime] = Field(None, description="更新时间")
