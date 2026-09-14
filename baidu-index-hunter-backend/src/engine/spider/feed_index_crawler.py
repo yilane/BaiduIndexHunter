@@ -18,6 +18,7 @@ from src.services.processor_service import data_processor
 from src.core.config import BAIDU_INDEX_API, OUTPUT_DIR
 from fake_useragent import UserAgent
 from src.engine.spider.base_crawler import BaseCrawler, CrawlerInterrupted
+from src.services.account_proxy_manager import NoRoutableAccountError
 
 # 自定义异常类
 class NoCookieAvailableError(Exception):
@@ -106,11 +107,9 @@ class FeedIndexCrawler(BaseCrawler):
             
         log.debug(f"请求URL: {url}")
         
-        # 获取有效的Cookie - cookie_rotator.get_cookie()方法内部会记录使用量，不需要额外记录
-        account_id, cookie_dict = self.cookie_rotator.get_cookie()
+        # 获取有效的Cookie - _get_cookie_dict() 内部会记录使用量，并统一处理无Cookie/无可用线路场景
+        account_id, cookie_dict = self._get_cookie_dict()
         if not cookie_dict:
-            # 修改这里：不再等待，而是抛出特定异常，以便上层处理
-            log.warning("所有Cookie均被锁定，无法继续爬取")
             raise NoCookieAvailableError("所有Cookie均被锁定，无法继续爬取")
             
         # 获取Cipher-Text
@@ -248,7 +247,7 @@ class FeedIndexCrawler(BaseCrawler):
                     return task_key, None, None, False
                 else:
                     return [f"{kw}_{city_code}_{start_date}_{end_date}" for kw in keywords], None, None, False
-        except NoCookieAvailableError:
+        except (NoCookieAvailableError, NoRoutableAccountError):
             # 向上层抛出异常，通知主线程暂停任务
             raise
         except Exception as e:
@@ -417,10 +416,11 @@ class FeedIndexCrawler(BaseCrawler):
                             self._save_global_checkpoint()
                             if len(self.data_cache) >= 100: self._flush_buffer()
 
-                    except NoCookieAvailableError:
-                        log.error("No cookies available, pausing task")
+                    except (NoCookieAvailableError, NoRoutableAccountError) as e:
+                        log.error(f"任务暂停：{e}")
                         self._flush_buffer(force=True)
-                        self._update_task_db_status('paused', error_message="No cookies available")
+                        self._update_task_db_status('paused', error_message=str(e) or "所有 Cookie 均被锁定，等待自动恢复")
+                        for f in future_to_task: f.cancel()
                         return False
                     except Exception as e:
                         log.error(f"Task error: {e}")

@@ -11,6 +11,7 @@ from src.core.logger import log
 from src.data.repositories.cookie_usage_repository import cookie_usage_repo
 from src.core.config import COOKIE_CONFIG
 from src.services.cookie_service import CookieManager
+from src.services.account_proxy_manager import account_proxy_manager
 
 
 class CookieRotator:
@@ -28,6 +29,8 @@ class CookieRotator:
         self.REDIS_COOKIE_USAGE_DATE_KEY = "baidu_index:cookie_usage_date"
         
         self.usage_repo = cookie_usage_repo
+        # 因绑定代理冷却而在本轮被跳过的账号数（设计文档 §10）
+        self.proxy_cooling_count = 0
 
         # 同步Redis和MySQL中的使用量数据
         self._sync_usage_data()
@@ -91,6 +94,7 @@ class CookieRotator:
         """更新可用Cookie列表"""
         with self.cookie_update_lock:
             current_time = time.time()
+            cooling_count = 0
             # 如果距离上次更新时间不足更新间隔，则跳过
             if current_time - self.last_update_time < self.cookie_update_interval:
                 return
@@ -125,7 +129,12 @@ class CookieRotator:
                             ban_time = datetime.strptime(temp_ban_until, "%Y-%m-%d %H:%M:%S")
                             if ban_time > datetime.now():
                                 continue
-                    
+
+                    # 绑定代理冷却中的账号只从本轮路由选择中跳过，不修改 Cookie 状态（设计文档 §10）
+                    if not account_proxy_manager.can_route(account_id):
+                        cooling_count += 1
+                        continue
+
                     # 获取今日使用次数
                     use_count = int(usage_data.get(account_id, 0))
                     
@@ -148,6 +157,7 @@ class CookieRotator:
                     self.cookie_list = cookie_list
                     self.cookie_index = 0
                 
+                self.proxy_cooling_count = cooling_count
                 self.last_update_time = current_time
                 log.info(f"已更新Cookie列表，共 {len(cookie_list)} 个可用Cookie")
             
@@ -162,6 +172,16 @@ class CookieRotator:
             self.last_update_time = 0
             log.info("已重置Cookie缓存，下次获取将重新加载")
         return True
+
+    def get_routing_summary(self):
+        """当前路由概况：可用 Cookie / 代理冷却 / 可用线路（设计文档 §10 汇总口径）"""
+        with self.cookie_lock:
+            routable = len(self.cookie_list)
+        return {
+            'available_cookie': routable + self.proxy_cooling_count,
+            'proxy_cooling': self.proxy_cooling_count,
+            'routable': routable,
+        }
     
     def get_cookie(self):
         """获取一个可用的Cookie（兼容性方法）

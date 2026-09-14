@@ -15,6 +15,8 @@ from src.core.logger import log
 from src.services.storage_service import storage_service
 from src.services.cookie_rotator import cookie_rotator
 from src.services.proxy_manager import proxy_manager
+from src.services.account_proxy_manager import NoRoutableAccountError, account_proxy_manager
+from src.services.account_request_client import account_request_client
 from src.services.progress_manager import ProgressManager
 from src.core.config import BAIDU_INDEX_API, OUTPUT_DIR
 from src.engine.crypto.cipher_generator import cipher_text_generator
@@ -408,13 +410,29 @@ class BaseCrawler:
             return False
 
     def _get_cookie_dict(self) -> Tuple[Optional[str], Optional[Dict]]:
-        """通过轮换器获取可用的 Cookie"""
+        """通过轮换器获取可用的 Cookie；全部账号因代理冷却不可路由时抛 NoRoutableAccountError"""
         account_id, cookie_dict = self.cookie_rotator.get_cookie()
         if not cookie_dict:
+            summary = self.cookie_rotator.get_routing_summary()
+            if summary['routable'] == 0 and summary['proxy_cooling'] > 0:
+                raise NoRoutableAccountError(
+                    f"没有可用账号线路：可用 Cookie：{summary['available_cookie']}，"
+                    f"代理冷却：{summary['proxy_cooling']}，可用线路：{summary['routable']}")
             log.warning(f"[{self.task_type}] 所有 Cookie 均被锁定")
             return None, None
         self.cookie_usage_count += 1
         return account_id, cookie_dict
+
+    def _account_request(self, account_id: str, method: str, url: str, **kwargs):
+        """所有携带账号身份的请求统一入口（设计文档 §8.3/§15）"""
+        return account_request_client.request(account_id, method, url, **kwargs)
+
+    def _handle_risk_control_10018(self, account_id: str) -> None:
+        """百度 10018 归因：已绑定账号只计代理失败，未绑定沿用账号风控（设计文档 §11.3）"""
+        if account_proxy_manager.get_bound_proxy_url(account_id):
+            account_proxy_manager.report_failure_for_account(account_id)
+        else:
+            self._report_cookie_status(account_id, False)
 
     # --- 持久化与缓存 (Persistence & Caching) ---
 

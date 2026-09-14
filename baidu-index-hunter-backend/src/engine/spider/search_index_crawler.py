@@ -15,6 +15,7 @@ from src.engine.crypto.cipher_generator import cipher_text_generator
 from src.services.processor_service import data_processor
 from src.core.config import BAIDU_INDEX_API, OUTPUT_DIR
 from src.engine.spider.base_crawler import BaseCrawler, CrawlerInterrupted
+from src.services.account_proxy_manager import NoRoutableAccountError
 
 # 自定义异常类
 class NoCookieAvailableError(Exception):
@@ -207,7 +208,7 @@ class SearchIndexCrawler(BaseCrawler):
                 else:
                     # 批量模式 - 返回失败标记
                     return [f"{kw}_{city_code}_{start_date}_{end_date}" for kw in keywords], None, None, False
-        except NoCookieAvailableError:
+        except (NoCookieAvailableError, NoRoutableAccountError):
             # 向上层抛出异常，通知主线程暂停任务
             raise
         except Exception as e:
@@ -459,10 +460,10 @@ class SearchIndexCrawler(BaseCrawler):
                         if len(self.data_cache) >= 200:
                             self._flush_buffer()
 
-                    except NoCookieAvailableError:
-                        log.error("Cookie 耗尽，暂停任务")
+                    except (NoCookieAvailableError, NoRoutableAccountError) as e:
+                        log.error(f"任务暂停：{e}")
                         self._flush_buffer(force=True)
-                        self._update_task_db_status('paused', error_message="所有 Cookie 均被锁定，等待自动恢复")
+                        self._update_task_db_status('paused', error_message=str(e) or "所有 Cookie 均被锁定，等待自动恢复")
                         for f in future_to_task: f.cancel()
                         return False
                     except Exception as e:
