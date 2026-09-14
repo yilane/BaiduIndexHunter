@@ -146,11 +146,14 @@ class SearchProcessor:
             
             # 2. 处理统计摘要 (从 generalRatio 获取)
             # 注意: 如果 data 为空，我们可能需要根据 daily_data 手动计算摘要
+            # 百度API在关键词无数据时generalRatio元素可能为int(0)而非dict，需防御
             ratio_data = data.get('data', {}).get('generalRatio', [{}])[0]
+            if not isinstance(ratio_data, dict):
+                ratio_data = {}
             
             def get_val(terminal, key):
                 val = ratio_data.get(terminal, {}).get(key, 0)
-                return val if val is not None else 0
+                return val if isinstance(val, (int, float)) else 0
 
             # 统计值计算需注意：如果是周度，总值计算可能需要调整？
             # 百度指数的avg通常是日均值。
@@ -163,14 +166,14 @@ class SearchProcessor:
                 '城市': city_name,
                 '时间范围': f"{start_date} 至 {end_date}",
                 '整体日均值': get_val('all', 'avg'),
-                '整体同比': ratio_data.get('all', {}).get('yoy', '-'),
-                '整体环比': ratio_data.get('all', {}).get('qoq', '-'),
+                '整体同比': ratio_data.get('all', {}).get('yoy', '-') if isinstance(ratio_data.get('all'), dict) else '-',
+                '整体环比': ratio_data.get('all', {}).get('qoq', '-') if isinstance(ratio_data.get('all'), dict) else '-',
                 '移动日均值': get_val('wise', 'avg'),
-                '移动同比': ratio_data.get('wise', {}).get('yoy', '-'),
-                '移动环比': ratio_data.get('wise', {}).get('qoq', '-'),
+                '移动同比': ratio_data.get('wise', {}).get('yoy', '-') if isinstance(ratio_data.get('wise'), dict) else '-',
+                '移动环比': ratio_data.get('wise', {}).get('qoq', '-') if isinstance(ratio_data.get('wise'), dict) else '-',
                 'PC日均值': get_val('pc', 'avg'),
-                'PC同比': ratio_data.get('pc', {}).get('yoy', '-'),
-                'PC环比': ratio_data.get('pc', {}).get('qoq', '-'),
+                'PC同比': ratio_data.get('pc', {}).get('yoy', '-') if isinstance(ratio_data.get('pc'), dict) else '-',
+                'PC环比': ratio_data.get('pc', {}).get('qoq', '-') if isinstance(ratio_data.get('pc'), dict) else '-',
                 '整体总值': get_val('all', 'avg') * expected_days,
                 '移动总值': get_val('wise', 'avg') * expected_days,
                 'PC总值': get_val('pc', 'avg') * expected_days,
@@ -271,7 +274,9 @@ class SearchProcessor:
                 try:
                     # 获取各终端数据
                     user_idx = user_indexes[i] if i < len(user_indexes) else {'all': {'data': []}, 'wise': {'data': []}, 'pc': {'data': []}}
-                    ratio_idx = general_ratio[i] if i < len(general_ratio) else {'status': 0, 'all': 0, 'pc': 0, 'wise': 0}
+                    # 百度API在关键词无数据时generalRatio元素可能为int(0)而非dict，需兼容
+                    default_ratio = {'all': {'avg': 0, 'yoy': '-', 'qoq': '-'}, 'wise': {'avg': 0, 'yoy': '-', 'qoq': '-'}, 'pc': {'avg': 0, 'yoy': '-', 'qoq': '-'}}
+                    ratio_idx = general_ratio[i] if i < len(general_ratio) and isinstance(general_ratio[i], dict) else default_ratio
                     
                     all_data = user_idx['all']['data'] if 'all' in user_idx and 'data' in user_idx['all'] else ''
                     wise_data = user_idx['wise']['data'] if 'wise' in user_idx and 'data' in user_idx['wise'] else ''
