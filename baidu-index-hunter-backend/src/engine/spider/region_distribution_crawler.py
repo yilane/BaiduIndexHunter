@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from src.core.logger import log
 from src.utils.decorators import retry
 from src.engine.spider.base_crawler import BaseCrawler, CrawlerInterrupted
+from src.services.account_proxy_manager import NoRoutableAccountError
 from src.services.processor_service import data_processor
 
 class RegionDistributionCrawler(BaseCrawler):
@@ -100,31 +101,23 @@ class RegionDistributionCrawler(BaseCrawler):
             
             from src.utils.rate_limiter import rate_limiter
             rate_limiter.wait()
-            
-            import requests
-            
+
             # Generate Cipher-Text using the first keyword (or primary keyword)
             # This is critical for getting correct non-duplicated data from Baidu
             cipher_text = self._get_cipher_text(keywords[0])
             headers = self._get_common_headers(cipher_text)
-            
+
             headers['Referer'] = self.region_api_url
-            
+
             log.info(f"[{self.task_type}] Requesting: {keywords_str} Region:{region} Date:{start_date}-{end_date}")
-            proxies = self._get_proxies(account_id)
-            response = requests.get(
-                url=url,
-                headers=headers,
-                cookies=cookie_dict,
-                proxies=proxies,
-                timeout=15
-            )
+            response = self._account_request(account_id, 'GET', url, headers=headers,
+                                             cookies=cookie_dict, timeout=15)
 
             if response.status_code != 200:
+                # HTTP 响应代表代理连通，不计代理失败（§11.5）
                 self.cookie_rotator.report_cookie_status(account_id, False)
-                self._report_proxy_result(account_id, False, proxies)
                 return None
-                
+
             result = response.json()
             log.info(f"[{self.task_type}] API Response: {result}")
             if result.get('status') != 0:
@@ -135,11 +128,13 @@ class RegionDistributionCrawler(BaseCrawler):
                 else:
                     self.cookie_rotator.report_cookie_status(account_id, False)
                 return None
-                
+
             self.cookie_rotator.report_cookie_status(account_id, True)
-            self._report_proxy_result(account_id, True, proxies)
             return result
-            
+
+        except NoRoutableAccountError:
+            # 无可用账号线路时向上抛出，由 crawl() 主循环暂停任务（设计文档 §10）
+            raise
         except Exception as e:
             log.error(f"[{self.task_type}] Request Error: {e}")
             return None
@@ -240,7 +235,13 @@ class RegionDistributionCrawler(BaseCrawler):
                         self._mark_items_completed([f"{task_item['keyword']}_{task_item['region']}_{task_item['start_date']}"])
                     
                     self._flush_buffer()
-                    
+
+                except NoRoutableAccountError as e:
+                    # 无可用账号线路（代理冷却/全部锁定）：暂停任务等待自动恢复（设计文档 §10）
+                    log.error(f"任务暂停：{e}")
+                    self._flush_buffer(force=True)
+                    self._update_task_db_status('paused', error_message=str(e))
+                    return False
                 except Exception as e:
                     self.failed_tasks += 1
                     log.error(f"[{self.task_type}] Task failed: {task_item}, Error: {e}")

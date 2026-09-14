@@ -1,6 +1,7 @@
 import unittest
 from unittest.mock import MagicMock, patch
 import pandas as pd
+import src.engine.spider.base_crawler as base_mod
 from src.engine.spider.demographic_attributes_crawler import DemographicAttributesCrawler
 from src.services.processor_service import data_processor
 
@@ -36,14 +37,14 @@ class TestDemographicAttributesCrawler(unittest.TestCase):
         with self.assertRaises(Exception):
             self.crawler._process_task(['test'])
 
-    @patch('requests.get')
-    def test_get_demographic_attributes_api(self, mock_requests_get):
+    def test_get_demographic_attributes_api(self):
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.json.return_value = {'status': 0, 'data': {}}
-        mock_requests_get.return_value = mock_response
-        
-        with patch('src.utils.rate_limiter.rate_limiter.wait'):
+
+        with patch.object(base_mod, 'account_request_client') as mock_client, \
+             patch('src.utils.rate_limiter.rate_limiter.wait'):
+            mock_client.request.return_value = mock_response
             result = self.crawler.get_demographic_attributes(['test'])
             self.assertIsNotNone(result)
             self.assertEqual(result['status'], 0)

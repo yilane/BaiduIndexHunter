@@ -1,6 +1,7 @@
 import unittest
 from unittest.mock import MagicMock, patch
 import pandas as pd
+import src.engine.spider.base_crawler as base_mod
 from src.engine.spider.region_distribution_crawler import RegionDistributionCrawler
 from src.services.processor_service import data_processor
 
@@ -44,14 +45,14 @@ class TestRegionDistributionCrawler(unittest.TestCase):
         ]
         self.assertEqual(tasks, expected)
 
-    @patch('requests.get')
-    def test_get_region_distribution_api(self, mock_requests_get):
+    def test_get_region_distribution_api(self):
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.json.return_value = {'status': 0, 'data': {}}
-        mock_requests_get.return_value = mock_response
-        
-        with patch('src.utils.rate_limiter.rate_limiter.wait'):
+
+        with patch.object(base_mod, 'account_request_client') as mock_client, \
+             patch('src.utils.rate_limiter.rate_limiter.wait'):
+            mock_client.request.return_value = mock_response
             result = self.crawler.get_region_distribution(['test'], 0, start_date='2023-01-01', end_date='2023-01-30')
             self.assertIsNotNone(result)
             self.assertEqual(result['status'], 0)

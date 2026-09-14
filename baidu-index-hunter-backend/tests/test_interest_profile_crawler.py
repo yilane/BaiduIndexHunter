@@ -1,6 +1,7 @@
 import unittest
 from unittest.mock import MagicMock, patch
 import pandas as pd
+import src.engine.spider.base_crawler as base_mod
 from src.engine.spider.interest_profile_crawler import InterestProfileCrawler
 from src.services.processor_service import data_processor
 
@@ -43,18 +44,18 @@ class TestInterestProfileCrawler(unittest.TestCase):
         
         self.assertTrue("Failed to get interest profiles" in str(context.exception))
 
-    @patch('requests.get')
-    def test_get_interest_profiles_api(self, mock_requests_get):
+    def test_get_interest_profiles_api(self):
         # Mock successful API call
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.json.return_value = {'status': 0, 'data': {}}
-        mock_requests_get.return_value = mock_response
-        
+
         # We need to mock rate_limiter.wait to avoid delay
-        with patch('src.utils.rate_limiter.rate_limiter.wait'):
+        with patch.object(base_mod, 'account_request_client') as mock_client, \
+             patch('src.utils.rate_limiter.rate_limiter.wait'):
+            mock_client.request.return_value = mock_response
             result = self.crawler.get_interest_profiles(['test'])
-            
+
             self.assertIsNotNone(result)
             self.assertEqual(result['status'], 0)
             self.crawler.cookie_rotator.report_cookie_status.assert_called_with('account_1', True)

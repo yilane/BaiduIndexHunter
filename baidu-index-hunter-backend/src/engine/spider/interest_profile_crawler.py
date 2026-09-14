@@ -7,6 +7,7 @@ import pandas as pd
 from src.core.logger import log
 from src.utils.decorators import retry
 from src.engine.spider.base_crawler import BaseCrawler, CrawlerInterrupted
+from src.services.account_proxy_manager import NoRoutableAccountError
 from src.services.processor_service import data_processor
 
 class InterestProfileCrawler(BaseCrawler):
@@ -71,39 +72,30 @@ class InterestProfileCrawler(BaseCrawler):
             
             from src.utils.rate_limiter import rate_limiter
             rate_limiter.wait()
-            
-            import requests
-            
+
             # 生成 Cipher-Text (使用第一个关键词)
             cipher_text = self._get_cipher_text(keywords[0])
             headers = self._get_common_headers(cipher_text)
             headers['Referer'] = 'https://index.baidu.com/v2/main/index.html'
-            
+
             # 使用 params 参数让 requests 正确构造 wordlist[] 格式
             params = [('wordlist[]', kw) for kw in keywords]
             # 添加 typeid 参数 (可以为空)
             params.append(('typeid', typeid or ''))
-            
+
             log.info(f"[{self.task_type}] Requesting interest profiles: {keywords}")
-            proxies = self._get_proxies(account_id)
-            response = requests.get(
-                url=self.interest_api_url,
-                headers=headers,
-                cookies=cookie_dict,
-                params=params,
-                proxies=proxies,
-                timeout=15
-            )
+            response = self._account_request(account_id, 'GET', self.interest_api_url, headers=headers,
+                                             cookies=cookie_dict, params=params, timeout=15)
 
             if response.status_code != 200:
+                # HTTP 响应代表代理连通，不计代理失败（§11.5）
                 log.error(f"[{self.task_type}] HTTP Error: {response.status_code}")
                 self.cookie_rotator.report_cookie_status(account_id, False)
-                self._report_proxy_result(account_id, False, proxies)
                 return None
-            
+
             result = response.json()
             log.info(f"[{self.task_type}] API Response status: {result.get('status')}")
-            
+
             if result.get('status') != 0:
                 msg = result.get('message', '')
                 log.error(f"[{self.task_type}] API Error: {msg}")
@@ -112,11 +104,13 @@ class InterestProfileCrawler(BaseCrawler):
                 else:
                     self.cookie_rotator.report_cookie_status(account_id, False)
                 return None
-                
+
             self.cookie_rotator.report_cookie_status(account_id, True)
-            self._report_proxy_result(account_id, True, proxies)
             return result
-            
+
+        except NoRoutableAccountError:
+            # 无可用账号线路时向上抛出，由 crawl() 主循环暂停任务（设计文档 §10）
+            raise
         except Exception as e:
             log.error(f"[{self.task_type}] Request Error: {e}")
             return None
@@ -201,7 +195,13 @@ class InterestProfileCrawler(BaseCrawler):
                             
                     # 触发缓存刷新和检查点保存
                     self._flush_buffer()
-                    
+
+                except NoRoutableAccountError as e:
+                    # 无可用账号线路（代理冷却/全部锁定）：暂停任务等待自动恢复（设计文档 §10）
+                    log.error(f"任务暂停：{e}")
+                    self._flush_buffer(force=True)
+                    self._update_task_db_status('paused', error_message=str(e))
+                    return False
                 except Exception as e:
                     self.failed_tasks += 1
                     log.error(f"[{self.task_type}] Batch failed: {batch}, Error: {e}")

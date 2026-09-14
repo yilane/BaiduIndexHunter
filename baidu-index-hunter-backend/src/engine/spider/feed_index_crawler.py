@@ -126,37 +126,32 @@ class FeedIndexCrawler(BaseCrawler):
             'User-Agent': self.ua.random,
         }
 
-        proxies = self._get_proxies(account_id)
-        response = requests.get(url, cookies=cookie_dict, headers=headers,
-                                proxies=proxies, timeout=15)
+        response = self._account_request(account_id, 'GET', url, cookies=cookie_dict,
+                                         headers=headers, timeout=15)
 
         if response.status_code != 200:
             log.error(f"请求失败: {response.status_code}")
-            self._report_proxy_result(account_id, False, proxies)
             return None
-            
+
         data = response.json()
         res_data = data.get('data', {})
-        
+
         # 检查响应状态
         status = data.get('status')
-        if status == 10001:  # 请求被锁定
+        if status == 10001:  # 请求被锁定（§11.2：不计代理失败）
             log.warning(f"Cookie被临时锁定: {account_id}")
             self.cookie_rotator.report_cookie_status(account_id, False)
             return None
-        elif status == 10000:  # 未登录
+        elif status == 10000:  # 未登录（§11.1：永久失效，不计代理失败）
             log.warning(f"Cookie无效或已过期: {account_id}")
             self.cookie_rotator.report_cookie_status(account_id, False, permanent=True)
             return None
         elif status == 1:  # 无数据 (正常情况，如日期太早)
             log.info(f"关键词 {keywords} 在城市 {area} 无数据 (status: 1)")
-            self._report_proxy_result(account_id, True, proxies)
             return data, cookie_dict
         elif status != 0:
             log.error(f"请求失败: {data}")
             return None
-
-        self._report_proxy_result(account_id, True, proxies)
 
         # 打印调试信息：检查返回的数据结构
         log.debug(f"API响应状态: status={status}, 关键词数量: {len(keywords)}, 城市代码: {area}")

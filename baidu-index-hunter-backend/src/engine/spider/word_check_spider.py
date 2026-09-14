@@ -5,7 +5,7 @@ import requests
 from src.core.logger import log
 from src.utils.decorators import retry
 from src.services.cookie_rotator import cookie_rotator
-from src.services.proxy_manager import proxy_manager
+from src.services.account_request_client import account_request_client
 from src.core.config import BAIDU_INDEX_API
 
 class WordCheckSpider:
@@ -34,40 +34,36 @@ class WordCheckSpider:
             return False, "无可用Cookie"
         
         try:
-            proxies = proxy_manager.get_proxies(account_id)
-            response = requests.get(
-                self.check_url,
+            response = account_request_client.request(
+                account_id, 'GET', self.check_url,
                 headers=self.headers,
                 cookies=cookie_dict,
                 params={"word": word},
-                proxies=proxies,
                 timeout=10
             )
 
             if response.status_code != 200:
-                proxy_manager.report_proxy_result(account_id, False, proxies)
+                # HTTP 响应代表代理连通，不计代理失败（§11.5）
                 return False, f"HTTP {response.status_code}"
 
             data = response.json()
             status = data.get('status')
 
             if status == 0:
-                proxy_manager.report_proxy_result(account_id, True, proxies)
-                # 状态 0 且 result 为空表示关键词存在
+                # 状态 0 且 result 为空表示关键词存在（成功路径由客户端自动上报）
                 result = data.get('data', {}).get('result', [])
                 return len(result) == 0, data
-            
+
             # 异常状态处理
             message = data.get('message', '未知外部错误')
             if status in [10000, 10001]: # 10000:未登录, 10001:请求被锁定
                 log.warning(f"Cookie {account_id} 状态异常 ({status}): {message}")
                 cookie_rotator.report_cookie_status(account_id, False, permanent=(status == 10000))
-            
+
             return False, message
-                
+
         except Exception as e:
             log.error(f"WordCheckSpider 请求异常: {e}")
-            proxy_manager.report_proxy_result(account_id, False)
             return False, str(e)
 # 全局单例
 word_check_spider = WordCheckSpider()

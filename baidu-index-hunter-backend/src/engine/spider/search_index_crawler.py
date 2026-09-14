@@ -95,43 +95,39 @@ class SearchIndexCrawler(BaseCrawler):
         # 获取有效的Cookie
         account_id, cookie_dict = self._get_cookie_dict()
         if not cookie_dict:
-            raise NoCookieAvailableError("所有Cookie均被锁定，无法继续爬取")
-            
+            raise NoRoutableAccountError("所有Cookie均被锁定，无法继续爬取")
+
         # 获取Cipher-Text (使用第一个关键词)
         cipher_text = self._get_cipher_text(keywords[0])
         headers = self._get_common_headers(cipher_text)
-        proxies = self._get_proxies(account_id)
 
-        response = requests.get(url, cookies=cookie_dict, headers=headers,
-                                proxies=proxies, timeout=15)
+        response = self._account_request(account_id, 'GET', url, cookies=cookie_dict,
+                                         headers=headers, timeout=15)
 
         if response.status_code != 200:
             log.error(f"请求失败: {response.status_code}")
-            self._report_proxy_result(account_id, False, proxies)
             return None
 
         data = response.json()
 
         # 检查响应状态
         status = data.get('status')
-        if status == 10001:  # 请求被锁定
+        if status == 10001:  # 请求被锁定（§11.2：不计代理失败）
             log.warning(f"Cookie被临时锁定: {account_id}")
             self._report_cookie_status(account_id, False)
             return None
-        elif status == 10000:  # 未登录
+        elif status == 10000:  # 未登录（§11.1：永久失效，不计代理失败）
             log.warning(f"Cookie无效或已过期: {account_id}")
             self._report_cookie_status(account_id, False, permanent=True)
             return None
-        elif status == 10018:  # 百度风控：疑似异常访问（IP/账号被限流）
+        elif status == 10018:  # 百度风控（§11.3：绑定场景归因代理，未绑定沿用账号风控）
             log.warning(f"百度指数风控拦截（10018），IP或账号已被限流，请降低频率/更换Cookie/更换IP后稍后重试: {data.get('message', '')[:80]}")
-            self._report_cookie_status(account_id, False)
-            self._report_proxy_result(account_id, False, proxies)  # 10018 与出口IP相关，计入代理失败以触发换绑
+            self._handle_risk_control_10018(account_id)
             return None
         elif status != 0:
             log.error(f"请求失败: {data}")
             return None
 
-        self._report_proxy_result(account_id, True, proxies)
         return data, cookie_dict
     
     def _process_search_index_data(self, data, cookie, keyword, city_code, city_name, start_date, end_date):
