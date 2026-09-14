@@ -164,8 +164,7 @@ class ConfigManager:
             'spider.timeout': 15,
             'spider.max_workers': 10,
             'spider.user_agent_rotation': True,
-            'spider.proxy_enabled': False,
-            
+
             # Cookie配置
             'cookie.min_available_count': 3,
             'cookie.block_cooldown': 1800,

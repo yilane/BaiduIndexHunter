@@ -158,8 +158,6 @@ const getConfigDescription = (key: string) => {
     'spider.timeout': $t('views.settings.q621z9'),
     'spider.max_workers': $t('views.settings.vb1k63'),
     'spider.user_agent_rotation': $t('views.settings.2x1gk7'),
-    'spider.proxy_enabled': $t('views.settings.r3739f'),
-    'spider.proxy_url': $t('views.settings.78hr7f'),
     'spider.failure_multiplier': $t('views.settings.2732fq'),
     
     // 输出配置

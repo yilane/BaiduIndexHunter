@@ -166,6 +166,18 @@ The project is designed for academic research, market analysis, and public opini
 
 ---
 
+## Account Proxy Binding
+
+Bind a fixed proxy to each account on the "Cookie Management" page:
+
+- Click "Add Proxy" in the list and enter a proxy address. Supports `http://`, `https://`, and `socks5://` (automatically handled as `socks5h`, so DNS resolves through the proxy); the protocol defaults to `http://` when omitted.
+- "Test Connection" only verifies connectivity and never saves; "Save Binding" takes effect immediately without restarting the service.
+- All Baidu requests from a bound account go through its proxy. On proxy failure the task skips the account and puts it into a 10-minute cooldown — it never falls back to a direct connection, and the Cookie is never banned by mistake.
+- After unbinding, the account connects directly from the local machine again. Bindings are stored in the `account_proxy_bindings` table and survive restarts.
+- The legacy `SPIDER_PROXY_*` environment-variable proxy pool has been removed; please re-bind proxies on the page after upgrading.
+
+---
+
 ## A Complete Collection Process
 
 | Step | Phase Name | Main Operations | Participating Components | Cycle Characteristics |

@@ -44,6 +44,7 @@ from src.api.v1.word_graph_controller import register_word_graph_blueprint
 
 # WebSocket 服务
 from src.services.websocket_service import init_socketio, socketio
+from src.utils.proxy_url import mask_proxy_url, normalize_proxy_url
 
 # 将项目根目录添加到 Python 路径 (兼容性支持)
 sys.path.insert(0, os.path.abspath(os.path.dirname(__file__)))
@@ -67,6 +68,14 @@ def create_app():
 
     # 3. 业务数据初始化 (全局只执行一次)
     init_app_data()
+
+    # 旧代理池已下线：检测到旧环境变量时仅记录脱敏警告（设计文档 §17）
+    legacy_pool = [u.strip() for u in os.getenv('SPIDER_PROXY_URL', '').split(',') if u.strip()]
+    if os.getenv('SPIDER_PROXY_ENABLED', '').lower() == 'true' or legacy_pool:
+        masked = ', '.join(mask_proxy_url(normalize_proxy_url(u)) for u in legacy_pool) or '(空)'
+        log.warning(
+            "检测到旧版代理池环境变量（SPIDER_PROXY_*），该功能已下线且不会生效；"
+            f"旧内存绑定无法自动迁移，请在 Cookie 管理页面重新为账号绑定代理。旧池: {masked}")
 
     # 4. 注册 API 业务蓝图
     register_blueprints(app)

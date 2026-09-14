@@ -1,7 +1,6 @@
 """
 关键词检查爬虫 - 原子请求层
 """
-import requests
 from src.core.logger import log
 from src.utils.decorators import retry
 from src.services.cookie_rotator import cookie_rotator

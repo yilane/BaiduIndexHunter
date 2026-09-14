@@ -14,7 +14,6 @@ from typing import List, Dict, Optional, Any, Set, Tuple
 from src.core.logger import log
 from src.services.storage_service import storage_service
 from src.services.cookie_rotator import cookie_rotator
-from src.services.proxy_manager import proxy_manager
 from src.services.account_proxy_manager import NoRoutableAccountError, account_proxy_manager
 from src.services.account_request_client import account_request_client
 from src.services.progress_manager import ProgressManager
@@ -81,15 +80,6 @@ class BaseCrawler:
         if not is_valid:
             self.cookie_ban_count += 1
         return self.cookie_rotator.report_cookie_status(account_id, is_valid, permanent)
-
-    def _get_proxies(self, account_id: str) -> Optional[Dict]:
-        """获取该账号绑定集内轮转的出口代理（未启用代理时返回 None，直连）"""
-        return proxy_manager.get_proxies(account_id)
-
-    def _report_proxy_result(self, account_id: str, success: bool, proxies: Optional[Dict] = None):
-        """上报代理请求结果，连续失败会触发出口剔除与补绑；proxies 传本次实际使用的代理可精确归因"""
-        proxy_manager.report_proxy_result(account_id, success, proxies)
-
 
     def _apply_output_format(self, output_format=None, **kwargs):
         """从参数或全局配置中读取并设置输出格式"""
@@ -369,8 +359,6 @@ class BaseCrawler:
         return ranges
 
     # --- HTTP & Cookie Utils ---
-
-        return account_id, cookie_dict
 
     def _get_common_headers(self, cipher_text: str) -> Dict[str, str]:
         """获取通用的百度指数请求头"""
