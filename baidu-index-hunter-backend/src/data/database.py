@@ -13,10 +13,16 @@ from src.core.logger import log
 
 # 构建数据库连接 URL
 # 格式: mysql+pymysql://user:password@host:port/dbname?charset=utf8mb4
+# SSL 配置: 本地 MySQL 通常无需 SSL；新版 pymysql 默认尝试 SSL 会报
+# WRONG_VERSION_NUMBER，故默认禁用，可用环境变量 DB_SSL_DISABLED=false 开启
+DB_SSL_DISABLED = os.getenv('DB_SSL_DISABLED', 'true').lower() == 'true'
+_url_params = f"charset={MYSQL_CONFIG.get('charset', 'utf8mb4')}"
+if DB_SSL_DISABLED:
+    _url_params += "&ssl_disabled=true"
 DATABASE_URL = (
     f"mysql+pymysql://{MYSQL_CONFIG['user']}:{MYSQL_CONFIG['password']}"
     f"@{MYSQL_CONFIG['host']}:{MYSQL_CONFIG.get('port', 3306)}/{MYSQL_CONFIG['db']}"
-    f"?charset={MYSQL_CONFIG.get('charset', 'utf8mb4')}"
+    f"?{_url_params}"
 )
 
 # ============================================================
