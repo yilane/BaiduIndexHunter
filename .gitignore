@@ -54,6 +54,7 @@ wheels/
 *.egg
 
 # Application Specific
+backups/
 baidu-index-hunter-backend/logs/
 baidu-index-hunter-backend/output/
 baidu-index-hunter-backend/config/.env
